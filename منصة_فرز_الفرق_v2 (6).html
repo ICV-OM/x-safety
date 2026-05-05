@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>منصة فرز الفرق - بوتكامب HSE</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<!-- Font embedding no longer needed - html2canvas uses page fonts -->
+
+
+<style>
+:root{
+  --bg:#0a0e1a; --panel:#111827; --panel-2:#1a2235; --border:#1f2a44;
+  --text:#e8edf7; --muted:#7a8aa8; --primary:#10b981; --primary-d:#059669;
+  --accent:#fbbf24; --danger:#ef4444; --info:#3b82f6;
+  --slot-empty:#1a2235; --slot-filled:#0d3a2c;
+  --shadow:0 4px 20px rgba(0,0,0,.4);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:'ArabicFont',sans-serif; background:
+    radial-gradient(circle at 20% 0%, rgba(16,185,129,.08), transparent 40%),
+    radial-gradient(circle at 80% 100%, rgba(251,191,36,.06), transparent 40%),
+    var(--bg);
+  color:var(--text); overflow:hidden; min-height:100vh;
+}
+h1,h2,h3,h4{font-family:'Reem Kufi',sans-serif; font-weight:700}
+
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 24px; background:linear-gradient(180deg,#111827,#0a0e1a);
+  border-bottom:1px solid var(--border); position:sticky; top:0; z-index:50;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{
+  width:42px;height:42px;border-radius:10px;
+  background:linear-gradient(135deg,var(--primary),var(--accent));
+  display:grid;place-items:center; font-size:22px; box-shadow:var(--shadow);
+}
+.brand h1{font-size:20px;letter-spacing:-.3px}
+.brand .sub{font-size:12px;color:var(--muted)}
+
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{
+  padding:10px 18px; border:none; border-radius:10px; font-family:inherit;
+  font-weight:700; font-size:14px; cursor:pointer; transition:all .2s;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.btn-primary{background:var(--primary); color:#fff}
+.btn-primary:hover{background:var(--primary-d); transform:translateY(-1px)}
+.btn-accent{background:var(--accent); color:#1a1a1a}
+.btn-accent:hover{filter:brightness(1.1); transform:translateY(-1px)}
+.btn-ghost{background:transparent; color:var(--text); border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--panel-2)}
+.btn-info{background:var(--info); color:#fff}
+.btn-info:hover{filter:brightness(1.1); transform:translateY(-1px)}
+.btn-purple{background:#8b5cf6; color:#fff}
+.btn-purple:hover{filter:brightness(1.15); transform:translateY(-1px)}
+
+/* Evaluation modal */
+.modal.eval-modal{max-width:880px; max-height:90vh; overflow-y:auto}
+.eval-tabs{display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:14px; flex-wrap:wrap}
+.eval-tab{
+  background:transparent; border:none; color:var(--muted); padding:8px 14px;
+  cursor:pointer; font-family:inherit; font-weight:700; font-size:12px;
+  border-bottom:2px solid transparent; transition:all .15s;
+}
+.eval-tab.active{color:#8b5cf6; border-bottom-color:#8b5cf6}
+.eval-tab:hover:not(.active){color:var(--text)}
+
+.eval-team-selector{display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap}
+.eval-team-selector select{
+  flex:1; min-width:200px; padding:9px 12px; border-radius:8px;
+  background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:14px; direction:rtl;
+}
+.eval-team-status{
+  font-size:11px; padding:4px 10px; border-radius:5px; font-weight:700;
+  background:var(--panel-2); color:var(--muted);
+}
+.eval-team-status.scored{background:#0d3a2c; color:var(--primary)}
+
+.eval-meta{
+  display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;
+  background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--border);
+}
+.eval-meta-item{font-size:12px}
+.eval-meta-item label{color:var(--muted); display:block; margin-bottom:3px}
+.eval-meta-item input{
+  width:100%; padding:6px 10px; border-radius:6px;
+  background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:13px;
+}
+
+.criterion-row{
+  background:var(--panel-2); border:1px solid var(--border);
+  border-radius:10px; padding:12px; margin-bottom:10px;
+  display:grid; grid-template-columns:auto 1fr auto auto; gap:14px; align-items:start;
+}
+.crit-num{
+  background:#8b5cf6; color:#fff; width:30px; height:30px; border-radius:50%;
+  display:grid; place-items:center; font-weight:900; font-size:13px;
+}
+.crit-info .crit-name{font-weight:700; font-size:14px; margin-bottom:3px}
+.crit-info .crit-desc{font-size:11px; color:var(--muted); line-height:1.5}
+.crit-weight{font-size:11px; color:var(--accent); font-weight:700; white-space:nowrap}
+.crit-score{display:flex; flex-direction:column; align-items:center; gap:4px}
+.crit-score input{
+  width:56px; padding:6px; text-align:center; font-weight:900; font-size:15px;
+  background:var(--bg); border:1px solid var(--border); color:var(--text); 
+  border-radius:6px; font-family:inherit;
+}
+.crit-score input:focus{outline:none; border-color:var(--primary)}
+.crit-score .out-of{font-size:9px; color:var(--muted)}
+.crit-score input.scored{border-color:var(--primary); background:#0d3a2c}
+
+.score-rubric{
+  background:var(--bg); border:1px solid var(--border); border-radius:8px;
+  padding:10px; margin-bottom:14px; font-size:11px;
+}
+.rubric-row{display:flex; gap:10px; padding:3px 0; align-items:center}
+.rubric-score{
+  background:#8b5cf6; color:#fff; padding:2px 8px; border-radius:4px;
+  font-weight:700; min-width:38px; text-align:center; font-size:10px;
+}
+.rubric-label{font-weight:700; min-width:90px; color:var(--text)}
+.rubric-desc{color:var(--muted); flex:1}
+
+.eval-notes textarea{
+  width:100%; padding:10px 12px; border-radius:8px;
+  background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:13px; direction:rtl; min-height:80px;
+  resize:vertical;
+}
+.eval-notes label{
+  display:block; font-size:13px; font-weight:700; color:var(--text);
+  margin-bottom:6px; margin-top:10px;
+}
+
+.eval-summary{
+  background:linear-gradient(135deg, #1a1432, #2a1f4a);
+  border:1px solid #8b5cf6; border-radius:12px; padding:16px;
+  margin-bottom:14px; display:flex; gap:20px; align-items:center;
+}
+.eval-summary .total-score{
+  font-size:42px; font-weight:900; color:#fff; font-family:'Reem Kufi';
+  line-height:1;
+}
+.eval-summary .total-out-of{font-size:18px; color:#a99fc8}
+.eval-summary .meta-text{flex:1; font-size:13px; color:#cfc6f0}
+
+.recommendation-row{
+  display:flex; gap:8px; margin-top:10px;
+}
+.rec-btn{
+  flex:1; padding:10px; border-radius:8px; font-family:inherit; font-weight:700;
+  font-size:12px; cursor:pointer; border:1.5px solid var(--border);
+  background:var(--bg); color:var(--text); transition:all .15s;
+}
+.rec-btn:hover{transform:translateY(-1px)}
+.rec-btn.recommend{border-color:var(--primary)}
+.rec-btn.recommend.active{background:var(--primary); color:#fff}
+.rec-btn.reservations{border-color:var(--accent)}
+.rec-btn.reservations.active{background:var(--accent); color:#1a1a1a}
+.rec-btn.reject{border-color:var(--danger)}
+.rec-btn.reject.active{background:var(--danger); color:#fff}
+
+/* Ranking tab */
+.ranking-table{
+  width:100%; border-collapse:collapse; margin-top:8px;
+}
+.ranking-table th{
+  background:var(--panel-2); color:var(--muted); font-size:11px;
+  padding:10px 8px; text-align:right; font-weight:700;
+  border-bottom:2px solid var(--border);
+}
+.ranking-table td{
+  padding:10px 8px; border-bottom:1px solid var(--border); font-size:13px;
+}
+.ranking-table tr:hover{background:var(--panel-2)}
+.rank-badge{
+  background:var(--border); color:var(--text); border-radius:50%;
+  width:28px; height:28px; display:inline-grid; place-items:center;
+  font-weight:900; font-size:12px;
+}
+.rank-badge.r1{background:linear-gradient(135deg,#ffd700,#ff9800); color:#000}
+.rank-badge.r2{background:linear-gradient(135deg,#c0c0c0,#888); color:#000}
+.rank-badge.r3{background:linear-gradient(135deg,#cd7f32,#8b4513); color:#fff}
+.score-bar{
+  display:inline-block; width:80px; height:6px; background:var(--border);
+  border-radius:3px; overflow:hidden; vertical-align:middle; margin-left:6px;
+}
+.score-bar-fill{height:100%; background:linear-gradient(90deg,#8b5cf6,var(--primary))}
+.rec-tag{
+  font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;
+}
+.rec-tag.recommend{background:rgba(16,185,129,.2); color:var(--primary)}
+.rec-tag.reservations{background:rgba(251,191,36,.2); color:var(--accent)}
+.rec-tag.reject{background:rgba(239,68,68,.2); color:var(--danger)}
+.rec-tag.pending{background:var(--panel-2); color:var(--muted)}
+
+/* Import preview */
+.import-info{
+  background:rgba(16,185,129,.08); border:1px solid var(--primary);
+  border-radius:8px; padding:12px; font-size:12px; color:#a8e6c8;
+  margin:10px 0; line-height:1.6;
+}
+
+/* Schedule modal */
+.modal.schedule-modal{max-width:560px}
+.form-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0}
+.form-grid.full{grid-template-columns:1fr}
+.form-field label{
+  display:block; font-size:12px; font-weight:700; color:var(--muted);
+  margin-bottom:5px;
+}
+.form-field input, .form-field select{
+  width:100%; padding:9px 12px; border-radius:8px;
+  background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:14px; direction:rtl;
+}
+.form-field input:focus, .form-field select:focus{outline:none; border-color:var(--primary)}
+.form-field input[type="time"], .form-field input[type="date"]{direction:ltr; text-align:right}
+.dates-list{
+  display:flex; flex-direction:column; gap:8px; margin-top:8px;
+}
+.date-row{display:flex; gap:6px; align-items:center}
+.date-row input{flex:1}
+.date-row .rm-date{
+  background:var(--danger); color:#fff; border:none; padding:8px 10px;
+  border-radius:6px; cursor:pointer; font-size:12px;
+}
+.add-date{
+  background:var(--bg); color:var(--accent); border:1px dashed var(--accent);
+  padding:8px 12px; border-radius:8px; cursor:pointer; font-size:12px;
+  font-family:inherit; font-weight:700; margin-top:4px;
+}
+.add-date:hover{background:rgba(251,191,36,.1)}
+.schedule-info{
+  background:rgba(59,130,246,.1); border:1px solid var(--info);
+  border-radius:8px; padding:10px 12px; font-size:12px;
+  color:#a5c8f5; line-height:1.6; margin-bottom:10px;
+}
+.schedule-info b{color:#fff}
+.schedule-preview{
+  margin-top:14px; max-height:180px; overflow-y:auto;
+  background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:10px;
+}
+.schedule-preview .pv-day{
+  font-weight:700; color:var(--accent); font-size:13px;
+  padding:4px 0; border-bottom:1px solid var(--border); margin-bottom:6px;
+}
+.schedule-preview .pv-slot{
+  font-size:11px; color:var(--muted); padding:2px 0;
+  display:flex; gap:10px; justify-content:space-between;
+}
+.schedule-preview .pv-slot.break{color:var(--accent); font-weight:700}
+.schedule-preview .pv-slot .t{direction:ltr; font-family:monospace}
+
+.stats{
+  display:flex; gap:12px; padding:14px 24px;
+  background:var(--panel); border-bottom:1px solid var(--border);
+  overflow-x:auto;
+}
+.stat{
+  flex:1; min-width:130px; padding:10px 14px; border-radius:10px;
+  background:var(--panel-2); border:1px solid var(--border);
+}
+.stat .v{font-size:22px;font-weight:900;color:var(--primary); font-family:'Reem Kufi'}
+.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+.stat.warn .v{color:var(--accent)}
+.stat.info .v{color:var(--info)}
+.stat.danger .v{color:var(--danger)}
+
+.workspace{
+  display:grid; grid-template-columns:380px 1fr; gap:0;
+  height:calc(100vh - 140px);
+}
+
+.sidebar{
+  background:var(--panel); border-left:1px solid var(--border);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.sidebar-head{
+  padding:16px; border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg,#1a2235,var(--panel));
+}
+.sidebar-head h2{font-size:16px;display:flex;align-items:center;gap:8px}
+.sidebar-head h2 .badge{
+  background:var(--accent);color:#1a1a1a;border-radius:20px;
+  padding:2px 10px; font-size:13px; font-weight:900;
+}
+.search{
+  margin-top:10px; width:100%; padding:9px 12px; border-radius:8px;
+  background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:13px; direction:rtl;
+}
+.search:focus{outline:none; border-color:var(--primary)}
+
+.sort-controls{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.sort-btn{
+  flex:1; padding:6px 8px; font-size:11px; border-radius:6px;
+  background:var(--bg); border:1px solid var(--border); color:var(--muted);
+  cursor:pointer; font-family:inherit; font-weight:700; white-space:nowrap;
+}
+.sort-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.sort-btn:hover:not(.active){color:var(--text); border-color:var(--primary)}
+
+.unassigned-list{flex:1; overflow-y:auto; padding:10px}
+.participant-card{
+  background:var(--panel-2); border:1px solid var(--border);
+  border-radius:10px; padding:10px 12px; margin-bottom:8px;
+  cursor:grab; transition:all .15s; position:relative;
+}
+.participant-card:hover{
+  border-color:var(--primary); transform:translateX(-2px);
+  box-shadow:0 4px 12px rgba(16,185,129,.15);
+}
+.participant-card:active{cursor:grabbing}
+.participant-card.dragging{opacity:.4}
+.pc-name{font-weight:700;font-size:14px;margin-bottom:4px;line-height:1.4}
+.pc-spec{font-size:11px;color:var(--primary);font-weight:500;margin-bottom:3px}
+.pc-meta{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.pc-meta .ph{direction:ltr}
+
+.teams-area{background:var(--bg); overflow-y:auto; padding:20px}
+.teams-section{margin-bottom:30px}
+.section-title{
+  font-size:18px; margin-bottom:14px;
+  display:flex; align-items:center; gap:10px;
+  padding-bottom:10px; border-bottom:2px solid var(--border);
+}
+.section-title .dot{width:10px;height:10px;border-radius:50%}
+.section-title .count{margin-right:auto; font-size:13px; color:var(--muted); font-weight:500}
+
+.teams-grid{
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:14px;
+}
+
+.team-card{
+  background:linear-gradient(180deg,var(--panel),var(--panel-2));
+  border:1.5px solid var(--border); border-radius:14px; padding:14px;
+  transition:all .2s; min-height:240px;
+  display:flex; flex-direction:column;
+}
+.team-card.full{border-color:var(--primary); background:linear-gradient(180deg,#0d3a2c,#0a2820)}
+.team-card.locked{border-color:#5a6b8c; opacity:.92}
+.team-card.locked .team-name::before{content:"🔒 "; font-size:13px}
+.team-card.partial-existing{border-color:var(--accent); background:linear-gradient(180deg,#3a2a1f,#2a1f15)}
+.team-card.partial-existing .team-name::before{content:"⚠ "; font-size:13px; color:var(--accent)}
+.team-card.drag-over{border-color:var(--accent); background:rgba(251,191,36,.08); transform:scale(1.02)}
+
+.team-head{
+  display:flex; justify-content:space-between; align-items:flex-start;
+  gap:10px; margin-bottom:10px;
+}
+.team-name{font-size:15px;font-weight:700;line-height:1.3;flex:1}
+.team-num{
+  font-size:11px;color:var(--muted);font-weight:500;
+  background:var(--bg);padding:2px 8px;border-radius:6px;
+}
+.team-status{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;font-weight:700;
+  padding:3px 8px;border-radius:5px;margin-bottom:10px;
+}
+.team-status.empty{background:#3a2a1f;color:var(--accent)}
+.team-status.partial{background:#1f2a3a;color:var(--info)}
+.team-status.partial-existing{background:#3a2a1f;color:var(--accent)}
+.team-status.full{background:#0d3a2c;color:var(--primary)}
+
+.slots{display:flex;flex-direction:column;gap:6px;flex:1}
+.slot{
+  background:var(--slot-empty); border:1.5px dashed var(--border);
+  border-radius:8px; padding:8px 10px; min-height:48px;
+  display:flex;align-items:center;gap:8px; transition:all .15s; position:relative;
+}
+.slot.filled{
+  background:var(--slot-filled); border-style:solid;
+  border-color:#1f5e44; cursor:grab;
+}
+.slot.filled.original{
+  background:linear-gradient(135deg,#1a2940,#0d1b2e);
+  border-color:#3b5278; cursor:default;
+}
+.slot.filled:hover:not(.original){border-color:var(--primary)}
+.slot.filled:active:not(.original){cursor:grabbing}
+.slot.empty{justify-content:center;color:var(--muted);font-size:11px}
+.slot.empty::before{content:"⊕ "; font-size:14px; color:var(--accent)}
+.slot.dragging{opacity:.4}
+
+.slot-content{flex:1;min-width:0}
+.slot-name{font-size:12px;font-weight:700;line-height:1.3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot-spec{font-size:10px;color:var(--primary);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.slot.filled.original .slot-spec{color:#7a9bce}
+.slot-badge{
+  font-size:9px;background:#3b5278;color:#cfe1ff;
+  padding:1px 6px;border-radius:8px;margin-right:4px;
+}
+.slot-remove{
+  background:transparent;border:none;color:var(--danger);
+  cursor:pointer;padding:2px 6px;border-radius:4px;
+  font-size:14px; opacity:.6;
+}
+.slot-remove:hover{opacity:1; background:rgba(239,68,68,.15)}
+
+.new-team-card{
+  border:2px dashed var(--accent); background:rgba(251,191,36,.04);
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  cursor:pointer; min-height:240px; gap:8px; color:var(--accent);
+  font-weight:700; transition:all .2s;
+}
+.new-team-card:hover{background:rgba(251,191,36,.1); transform:scale(1.02)}
+.new-team-card .plus{font-size:36px}
+
+.toast{
+  position:fixed; bottom:24px; right:24px; z-index:200;
+  background:var(--panel-2); border:1px solid var(--primary);
+  border-radius:10px; padding:12px 18px; box-shadow:var(--shadow);
+  display:flex;align-items:center;gap:10px;
+  animation:slideIn .3s ease-out; max-width:360px;
+}
+.toast.error{border-color:var(--danger)}
+.toast.warn{border-color:var(--accent)}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1}}
+
+.modal-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);
+}
+.modal-bg.show{display:flex}
+.modal{
+  background:var(--panel); border:1px solid var(--border); border-radius:14px;
+  padding:24px; max-width:480px; width:90%;
+}
+.modal h3{margin-bottom:14px}
+.modal p{color:var(--muted); margin-bottom:16px; line-height:1.6}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+
+.empty-msg{padding:40px 20px; text-align:center; color:var(--muted); font-size:13px}
+
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--primary)}
+
+@media (max-width: 900px){
+  .workspace{grid-template-columns:1fr; height:auto}
+  .sidebar{height:50vh}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">⚡</div>
+    <div>
+      <h1>منصة فرز الفرق</h1>
+      <div class="sub">بوتكامب HSE × الذكاء الاصطناعي</div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-ghost" id="importBtn">📤 استيراد Excel</button>
+    <button class="btn btn-primary" id="autoFillBtn">⚙ توزيع تلقائي ذكي</button>
+    <button class="btn btn-info" id="scheduleBtn">📅 جدولة المقابلات</button>
+    <button class="btn btn-purple" id="evaluateBtn">⭐ التقييم</button>
+    <button class="btn btn-accent" id="exportBtn">📥 تصدير Excel</button>
+    <button class="btn btn-ghost" id="resetBtn">↺ استرجاع</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+  </div>
+</header>
+
+<div class="stats" id="statsBar"></div>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <h2>المشاركون بدون فريق <span class="badge" id="unassignedCount">0</span></h2>
+      <input type="text" class="search" id="searchBox" placeholder="🔍 ابحث بالاسم أو التخصص...">
+      <div class="sort-controls">
+        <button class="sort-btn active" data-sort="name">الاسم</button>
+        <button class="sort-btn" data-sort="spec">التخصص</button>
+        <button class="sort-btn" data-sort="hse">مجال HSE</button>
+      </div>
+    </div>
+    <div class="unassigned-list" id="unassignedList"></div>
+  </aside>
+
+  <main class="teams-area" id="teamsArea"></main>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalBody"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modalCancel">إلغاء</button>
+      <button class="btn btn-primary" id="modalOk">تأكيد</button>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule Modal -->
+<div class="modal-bg" id="scheduleModal">
+  <div class="modal schedule-modal">
+    <h3>📅 جدولة المقابلات</h3>
+    <div class="schedule-info">
+      • مدة كل مقابلة: <b id="durLabel">10 دقائق</b><br>
+      • استراحة قهوة: <b>11:00 – 11:15</b> (15 دقيقة)<br>
+      • استراحة صلاة الظهر: <b>13:00 – 13:15</b> (15 دقيقة)<br>
+      • سيتم توزيع جميع الفرق (المكتملة والجديدة) على الأيام تلقائياً
+    </div>
+    
+    <div class="form-grid">
+      <div class="form-field">
+        <label>وقت بداية اليوم</label>
+        <input type="time" id="schStart" value="09:00">
+      </div>
+      <div class="form-field">
+        <label>وقت نهاية اليوم</label>
+        <input type="time" id="schEnd" value="16:00">
+      </div>
+    </div>
+    
+    <div class="form-grid">
+      <div class="form-field">
+        <label>مدة كل مقابلة</label>
+        <select id="schDuration">
+          <option value="5">5 دقائق</option>
+          <option value="10" selected>10 دقائق</option>
+          <option value="15">15 دقيقة</option>
+          <option value="20">20 دقيقة</option>
+          <option value="25">25 دقيقة</option>
+          <option value="30">30 دقيقة</option>
+          <option value="45">45 دقيقة</option>
+          <option value="60">60 دقيقة (ساعة)</option>
+          <option value="custom">مدة مخصصة...</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>عدد أيام المقابلات</label>
+        <select id="schDayCount">
+          <option value="1">يوم واحد</option>
+          <option value="2" selected>يومان</option>
+          <option value="3">3 أيام</option>
+          <option value="4">4 أيام</option>
+          <option value="5">5 أيام</option>
+        </select>
+      </div>
+    </div>
+    
+    <div class="form-field" id="customDurationWrap" style="display:none;">
+      <label>مدة مخصصة (بالدقائق)</label>
+      <input type="number" id="schCustomDuration" min="1" max="180" value="10" placeholder="أدخل عدد الدقائق">
+    </div>
+    
+    <div class="form-field">
+      <label>تواريخ المقابلات</label>
+      <div class="dates-list" id="datesList"></div>
+    </div>
+    
+    <div class="schedule-preview" id="schedulePreview"></div>
+    
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="schCancel">إلغاء</button>
+      <button class="btn btn-info" id="schPreview">👁 معاينة</button>
+      <button class="btn btn-primary" id="schApply">تطبيق الجدولة</button>
+    </div>
+  </div>
+</div>
+
+<!-- Evaluation Modal -->
+<div class="modal-bg" id="evalModal">
+  <div class="modal eval-modal">
+    <h3>⭐ نظام تقييم المشاريع — Jury Evaluation</h3>
+    
+    <div class="eval-tabs">
+      <button class="eval-tab active" data-tab="form">📝 استمارة التقييم</button>
+      <button class="eval-tab" data-tab="ranking">🏆 ترتيب المشاريع</button>
+    </div>
+    
+    <!-- Tab 1: Evaluation Form -->
+    <div class="eval-tab-content" id="evalTabForm">
+      <div class="eval-team-selector">
+        <select id="evalTeamSelect">
+          <option value="">— اختر فريقاً للتقييم —</option>
+        </select>
+        <span class="eval-team-status" id="evalTeamStatus">لم يُقيَّم</span>
+      </div>
+      
+      <div class="eval-meta">
+        <div class="eval-meta-item">
+          <label>اسم المُقيِّم / Juror Name</label>
+          <input type="text" id="evalJuror" placeholder="اكتب اسمك">
+        </div>
+        <div class="eval-meta-item">
+          <label>تاريخ التقييم / Date</label>
+          <input type="date" id="evalDate">
+        </div>
+      </div>
+      
+      <div class="score-rubric">
+        <div style="font-weight:700; color:var(--accent); margin-bottom:6px; font-size:12px">🎯 مرجع التقييم — Scoring Reference</div>
+        <div class="rubric-row"><span class="rubric-score">9-10</span><span class="rubric-label">Exceptional / استثنائي</span><span class="rubric-desc">يتجاوز التوقعات بشكل لافت</span></div>
+        <div class="rubric-row"><span class="rubric-score">7-8</span><span class="rubric-label">Strong / قوي</span><span class="rubric-desc">أعلى من التوقعات مع فجوات بسيطة</span></div>
+        <div class="rubric-row"><span class="rubric-score">5-6</span><span class="rubric-label">Adequate / مقبول</span><span class="rubric-desc">يلبي التوقعات الأساسية</span></div>
+        <div class="rubric-row"><span class="rubric-score">3-4</span><span class="rubric-label">Developing / في طور النمو</span><span class="rubric-desc">دون التوقعات؛ فجوات ملحوظة</span></div>
+        <div class="rubric-row"><span class="rubric-score">1-2</span><span class="rubric-label">Insufficient / غير كافٍ</span><span class="rubric-desc">لا يلبي الحد الأدنى من التوقعات</span></div>
+      </div>
+      
+      <div id="criteriaList"></div>
+      
+      <div class="eval-summary" id="evalSummary">
+        <div>
+          <div class="total-score" id="evalTotalScore">0.0<span class="total-out-of">/10</span></div>
+        </div>
+        <div class="meta-text">
+          <div style="font-size:14px; font-weight:700; color:#fff; margin-bottom:4px">النتيجة الإجمالية المرجحة</div>
+          <div id="evalSummaryText">أكمل تقييم المعايير لرؤية النتيجة</div>
+        </div>
+      </div>
+      
+      <div class="eval-notes">
+        <label>💪 نقاط القوة / Strengths</label>
+        <textarea id="evalStrengths" placeholder="اذكر نقاط القوة الرئيسية للفريق..."></textarea>
+        
+        <label>📈 مجالات التطوير / Areas for Development</label>
+        <textarea id="evalGaps" placeholder="اذكر مجالات تحتاج للتحسين..."></textarea>
+        
+        <label style="margin-top:14px">🎯 التوصية / Recommendation</label>
+        <div class="recommendation-row">
+          <button class="rec-btn recommend" data-rec="recommend">✅ Strongly Recommend</button>
+          <button class="rec-btn reservations" data-rec="reservations">⚠ With Reservations</button>
+          <button class="rec-btn reject" data-rec="reject">❌ Do Not Recommend</button>
+        </div>
+      </div>
+      
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="evalClose">إغلاق</button>
+        <button class="btn btn-danger" id="evalReset" style="background:var(--danger);color:#fff">🗑 مسح التقييم</button>
+        <button class="btn btn-primary" id="evalSave">💾 حفظ التقييم</button>
+      </div>
+    </div>
+    
+    <!-- Tab 2: Ranking -->
+    <div class="eval-tab-content" id="evalTabRanking" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap">
+        <div style="font-size:13px; color:var(--muted)" id="rankingMeta">—</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <button class="btn btn-accent" id="exportFullPDFBtn" title="ملف PDF شامل لجميع المشاريع">📄 تقرير شامل (PDF)</button>
+          <button class="btn btn-info" id="exportSeqPDFBtn" title="تحميل كل ملف PDF منفصل بدون ضغط - الأفضل لتجنب تحذيرات Windows">📥 تحميل كل PDF منفصل</button>
+          <button class="btn btn-ghost" id="exportZipPDFBtn" title="ملف ZIP فيه PDF منفصل لكل مشروع (قد يُحجب على Windows)">📦 ZIP (متقدم)</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="ranking-table" id="rankingTable">
+          <thead>
+            <tr>
+              <th>الترتيب</th>
+              <th>الفريق</th>
+              <th>النتيجة</th>
+              <th>التوصية</th>
+              <th>المُقيِّم</th>
+              <th>التاريخ</th>
+              <th style="text-align:center">PDF</th>
+            </tr>
+          </thead>
+          <tbody id="rankingBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAX_TEAM_SIZE = 4;
+const ORIGINAL_DATA = {"formed_teams": [{"team_num": 1, "team_name": "Team Enma", "members": [{"name": "زينب موسى عمر الزدجالي", "phone": "99289045", "email": "zainabzad72001@gmail.com", "specialization": "غير محدد", "hse_field": "إدارة الطوارئ                                                                     السلامة البيئية                                                                         (+2)"}, {"name": "Salim badar salim Alhajri", "phone": "93694855", "email": "salimbader22@gmail.com", "specialization": "مهندس ذكاء اصطناعي وإدارة البيانات", "hse_field": "تقييم المخاطر"}, {"name": "Omar Al Mahruqi", "phone": "98226022", "email": "mahruqiomar@gmail.com", "specialization": "استشاري علم النفس والتطوير المؤسسي", "hse_field": "الصحة الصناعية                                                                     بيئة العمل"}, {"name": "عبدالعزيز بن محمد العلوي", "phone": "+96894145104", "email": "abduul22@hotmail.com", "specialization": "مشرف تكنولوجيا المعلومات والاتصالات", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+1)"}]}, {"team_num": 2, "team_name": "راصد", "members": [{"name": "ابتهال بنت حميد بن سلام السعيدية", "phone": "96118552", "email": "ebtehalsaidi@gmail.com", "specialization": "هندسة كيميائية", "hse_field": "أنظمة إدارة HSE                                                                     إدارة الطوارئ                                                                         (+4)"}, {"name": "الحنان حميد سلام السعيدي", "phone": "98506667", "email": "alhananalsaidi@gmail.com", "specialization": "ممرض - علوم التمريض", "hse_field": "الصحة الصناعية                                                                     الصحة العامة                                                                         (+1)"}, {"name": "أنوار بنت حميد بن سلام السعيدية", "phone": "97136336", "email": "anwaary.2040@gmail.com", "specialization": "ممرضة أول ومشرفة نوبات", "hse_field": "الصحة العامة                                                                     إدارة الجودة                                                                         (+1)"}, {"name": "أريام بنت حميد بن سلام السعيدية", "phone": "96605055", "email": "aryamalsaidii@gmail.com", "specialization": "عالم أحياء تطبيقية", "hse_field": "الصحة الصناعية                                                                     إدارة الجودة                                                                         (+1)"}]}, {"team_num": 3, "team_name": "SafeSight AI – Predictive Safety Intelligence System", "members": [{"name": "خلود نبهان سليمان النبهانيه", "phone": "79930730", "email": "engkhulood02@gmail.com", "specialization": "غير محدد", "hse_field": "أنظمة إدارة HSE                                                                     إدارة الطوارئ                                                                         (+4)"}, {"name": "عمار بن هلال الجساسي", "phone": "95195244", "email": "ammaraljassasi02@gmail.com", "specialization": "إدارة النقل واللوجستيات", "hse_field": "تقييم المخاطر"}, {"name": "بشار بن محمد الحديدي", "phone": "95673483", "email": "balhadidi2002@gmail.com", "specialization": "إدارة النقل واللوجستيات", "hse_field": "-"}, {"name": "شهد عزيز العامري", "phone": "72772733", "email": "shahadalamri7277@gmail.com", "specialization": "إدارة النقل واللوجستيات", "hse_field": "-"}]}, {"team_num": 4, "team_name": "SUST", "members": [{"name": "حمد بن راشد المسروري", "phone": "7606100", "email": "almasrouri.hamad95@gmail.com", "specialization": "مهندس أنظمة قواعد البيانات ومحلل بيانات", "hse_field": "-"}, {"name": "عبدالرحمن ياسر علام", "phone": "77252530", "email": "a.allam@sust.om", "specialization": "مهندس إلكترونيات واتصالات", "hse_field": "-"}, {"name": "إلياس بن حمد النعماني", "phone": "94344967", "email": "ilyas@sust.om", "specialization": "أخصائي علوم الحاسوب", "hse_field": "-"}, {"name": "طلال بن طالب اليحيائي", "phone": "92576000", "email": "talal1alyahyaei@gmail.com", "specialization": "ضابط عمليات ومتخصص في الصحة والسلامة والبيئة", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+1)"}]}, {"team_num": 5, "team_name": "السلامة طريقنا", "members": [{"name": "ماريه بنت سيف بن عبدالله السرحية", "phone": "97470709", "email": "mariasaif3072005@gmail.com", "specialization": "طالبة علوم حاسوب متخصصة في الذكاء الاصطناعي", "hse_field": "-"}, {"name": "غيثاء سيف سليم العامري", "phone": "94199219", "email": "ghythaalamryt@gmail.com", "specialization": "علوم الحاسوب (الذكاء الاصطناعي)", "hse_field": "-"}, {"name": "Shamma Ahmed", "phone": "92633378", "email": "ashamma891@gmail.com", "specialization": "متخصص في الذكاء الاصطناعي", "hse_field": "-"}, {"name": "اليقين بنت مرهون الحراصية", "phone": "74155260", "email": "alyaqeen3072005@gmail.com", "specialization": "طالب علوم الحاسوب - تخصص الذكاء الاصطناعي", "hse_field": "-"}]}, {"team_num": 6, "team_name": "OMANIZ", "members": [{"name": "Fatma aljunaibi", "phone": "+968 98948323", "email": "K1998kk@hotmail.com", "specialization": "إدارة الأعمال", "hse_field": "-"}, {"name": "احمد سالم حمد السالمي", "phone": "79083710", "email": "alsalmyahmed18@gmail.com", "specialization": "أخصائي الصحة والسلامة المهنية", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+3)"}, {"name": "Khazina Said mubarak albuhairi", "phone": "+968 71789449", "email": "khazina9said@hotmail.com", "specialization": "أخصائي أمن المعلومات والذكاء الاصطناعي والروبوتات", "hse_field": "تقييم المخاطر                                                                     الأمن السيبراني"}, {"name": "shurooq ali", "phone": "+968 94971631", "email": "ashurooq50@gmail.com", "specialization": "مهندسة برمجيات", "hse_field": "-"}]}, {"team_num": 7, "team_name": "SafeSight AI", "members": [{"name": "Afnan Said Ya'qoub Al Sawafi", "phone": "91255675", "email": "afnan09x.sawafi@gmail.com", "specialization": "أخرى", "hse_field": "أنظمة إدارة HSE                                                                     إدارة الطوارئ                                                                         (+3)"}, {"name": "Medhawi Al Hajri", "phone": "95966442", "email": "medhawi2005@gmail.com", "specialization": "طالب ذكاء اصطناعي ومساعد دعم إداري وتقني", "hse_field": "-"}, {"name": "Dima Waleed Saud Al Salti", "phone": "98909991", "email": "deemaalsalti9890@gmail.com", "specialization": "طالب علوم حاسوب متخصص في الذكاء الاصطناعي", "hse_field": "-"}, {"name": "Alshaima alhinai", "phone": "94741822", "email": "alshaima28@gmail.com", "specialization": "طالبة علوم حاسوب - ذكاء اصطناعي", "hse_field": "الأمن السيبراني"}]}, {"team_num": 8, "team_name": "أمان المستقبل", "members": [{"name": "شهد سعيد المسعودي", "phone": "99037270", "email": "almasoudishahad2@gmail.com", "specialization": "طالب حوسبة النفط والغاز", "hse_field": "-"}, {"name": "نهال سالم الدغيشي", "phone": "72173331", "email": "nihalaldughaishi@gmail.com", "specialization": "علوم الحاسوب وتكنولوجيا المعلومات", "hse_field": "-"}, {"name": "ادهم سالم سقيط دانوق الجحافي", "phone": "91737759", "email": "adhamaljahafi@gmail.com", "specialization": "الصحة المهنية", "hse_field": "السلامة المهنية"}, {"name": "Khadija Salim AL-Harbi", "phone": "94921194", "email": "Khadija.salim.al@gmail.com", "specialization": "مهندسة حاسوب", "hse_field": "-"}]}, {"team_num": 9, "team_name": "SafeAI", "members": [{"name": "شهد عماد المحروقي", "phone": "99896395", "email": "shahad115599emad@gmail.com", "specialization": "مهندس كهربائي صناعي", "hse_field": "-"}, {"name": "اليقظان بن يعقوب بن محمد السناوي", "phone": "90111356", "email": "yalyaqdhan@gmail.com", "specialization": "طالب هندسة ميكانيكية", "hse_field": "-"}, {"name": "نعيمة راشد سعيد حمدان المسعودية", "phone": "96236600", "email": "naema.almasuudi@utas.edu.om", "specialization": "أخرى", "hse_field": "التدريب والتوعية في HSE"}, {"name": "ريم جمعه الدغيشيه", "phone": "93990052", "email": "reemjuma2004@gmail.com", "specialization": "أخرى", "hse_field": "-"}]}, {"team_num": 10, "team_name": "HawaFuel", "members": [{"name": "Haleem", "phone": "77085636", "email": "haleemmusallami@gmail.com", "specialization": "طالب هندسة الطاقة", "hse_field": "السلامة المهنية                                                                     سلامة البناء"}, {"name": "Al Muntser Albloushi", "phone": "94005602", "email": "hawafuel.om@gmail.com", "specialization": "مهندس طاقة متخصص في تقنيات احتجاز الكربون والطاقة النظيفة", "hse_field": "الإدارة البيئية"}, {"name": "إيلاف علي الدرمكية", "phone": "98139222", "email": "elafdarmaki07@gmail.com", "specialization": "طالب هندسة طاقة", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+1)"}, {"name": "ahmed alajmi", "phone": "+96895099071", "email": "mrlahm41@gmail.com", "specialization": "طالب هندسة الطاقة متخصص في الهيدروجين الأخضر والميثانول الأخضر", "hse_field": "الإدارة البيئية"}]}, {"team_num": 11, "team_name": "تصاريح ذكية", "members": [{"name": "ابراهيم سعيد حمد المالكي", "phone": "97998986", "email": "almalkyabrahym30@gmail.com", "specialization": "مهندس صناعي", "hse_field": "السلامة المهنية"}, {"name": "Fahad Faisal Salman Al Nahdi", "phone": "+96898255211", "email": "ffa308@gmail.com", "specialization": "مهندس بترول وغاز طبيعي", "hse_field": "السلامة المهنية                                                                     سلامة العمليات"}, {"name": "طلال فيصل قدورة", "phone": "+96892113492", "email": "talalkaddourah123@gmail.com", "specialization": "مطور أعمال وحلول رقمية", "hse_field": "-"}, {"name": "Fatma Al Taie", "phone": "99117081", "email": "fatmaaltaie@gmail.com", "specialization": "مهندس عمليات كيميائية", "hse_field": "بيئة العمل"}]}, {"team_num": 12, "team_name": "InfernoX Team", "members": [{"name": "تركي بن فيصل البلوشي", "phone": "97010056", "email": "innovation1development@gmail.com", "specialization": "أخرى", "hse_field": "السلامة في القطاعات المتخصصة"}, {"name": "سليمان بن محمد المجيني", "phone": "95335136", "email": "Sulaiman.505@outlook.com", "specialization": "مطور برمجيات وعلوم الحاسوب", "hse_field": "-"}, {"name": "حمزة بن وليد الهنائي", "phone": "91344696", "email": "haammza97@gmail.com", "specialization": "مهندس حاسوب", "hse_field": "-"}]}, {"team_num": 13, "team_name": "صناع الصفر (صفر حوادث)", "members": [{"name": "ذكرى بنت خليفه بن صربوخ الخضورية", "phone": "90971502", "email": "dhikra4487@gmail.com", "specialization": "أخصائية تقنية معلومات وذكاء اصطناعي", "hse_field": "-"}, {"name": "سمية محمد سلطان البطاشي", "phone": "96615138", "email": "sumaiyaalbattashi@gmail.com", "specialization": "مهندسة عمليات مع خبرة في خدمة العملاء والإدارة التشغيلية", "hse_field": "-"}]}, {"team_num": 14, "team_name": "bricks", "members": [{"name": "Ali Mohammed Ali AL-lamki", "phone": "96358008", "email": "aloi.aa651a@gmail.com", "specialization": "طالب هندسة مدنية", "hse_field": "السلامة المهنية                                                                     السلامة من الحرائق                                                                         (+2)"}]}, {"team_num": 15, "team_name": "Tahseen | تحصين", "members": [{"name": "Sara Sultan Alkalbani", "phone": "77305757", "email": "sara38alk@gmail.com", "specialization": "طالب نظم المعلومات مع التخصص في الذكاء الاصطناعي", "hse_field": "-"}]}, {"team_num": 16, "team_name": "ImmersiSafe AI", "members": [{"name": "الريان بنت ناصر العلوية", "phone": "98296589", "email": "21S2036@utas.edu.om", "specialization": "إدارة الموارد البشرية", "hse_field": "-"}]}, {"team_num": 17, "team_name": "ReCarbon", "members": [{"name": "Hamed Salih AL-Orimi", "phone": "98914876", "email": "hamedalarimi888@gmail.com", "specialization": "غير محدد", "hse_field": "السلامة البيئية"}]}], "unassigned": [{"name": "Rabia Khalid", "phone": "+96879940044", "email": "21901291@majancollege.edu.om", "specialization": "مهندس برمجيات", "hse_field": ""}, {"name": "مريم محمد الزدجالية", "phone": "+96892784254", "email": "maryam.alzadjali808@gmail.com", "specialization": "مطور تطبيقات متكامل", "hse_field": "-"}, {"name": "لجينة مالك يحيى النعماني", "phone": "98983333", "email": "lujainaalnoumani@outlook.com", "specialization": "مهندسة عمليات كيميائية", "hse_field": "الإدارة البيئية"}, {"name": "علي سالم علي مقدم", "phone": "98822755", "email": "Almqadam@outlook.com", "specialization": "مهندس ميكانيكا حديث التخرج", "hse_field": "-"}, {"name": "Marya Mohammed Alhabsi", "phone": "+96892903164", "email": "alhabsimami91@gmail.com", "specialization": "جيولوجيا تطبيقية", "hse_field": "-"}, {"name": "الزهراء بنت عبدالله بن سعيد بن سالم المسكرية", "phone": "98584188", "email": "Nooralaain12@gmail.com", "specialization": "مهندس طبي حيوي - أجهزة طبية وتصوير", "hse_field": "الصحة الصناعية                                                                     بيئة العمل"}, {"name": "عبدالرحمن محمد سالم القاسمي", "phone": "+96894042762", "email": "alqasimi68@gmail.com", "specialization": "محلل تحول رقمي وتحليل بيانات متخصص في علوم الأرض", "hse_field": "-"}, {"name": "أحمد بن خليفه بن عبيد اليعقوبي", "phone": "92846158", "email": "alyaqoubiahmed1@gmail.com", "specialization": "أخصائي بيئة وسلامة مهنية", "hse_field": "الإدارة البيئية                                                                     السلامة المهنية                                                                         (+1)"}, {"name": "ALHUSSAIN RASHID SALIM ALFULAITI", "phone": "91223788", "email": "al7ussain10@gmail.com", "specialization": "مهندس كهرباء وحاسوب - متخصص في الأجهزة الإلكترونية والتحكم", "hse_field": "-"}, {"name": "يحيى ناصر علي الراشدي", "phone": "95142475", "email": "izkisqu777@gmail.com", "specialization": "إدارة الموارد البشرية والشؤون الإدارية", "hse_field": "-"}, {"name": "Mazin Yaqoob Mohammed Al Salmi", "phone": "99133873", "email": "mazinsalmi1@gmail.com", "specialization": "مهندس كهربائي متخصص في الأجهزة الإلكترونية والتحكم", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر"}, {"name": "آلاء سالم محمد الحارثية", "phone": "92837800", "email": "alaa25alharthi@gmail.com", "specialization": "خريجة كيمياء مع تخصص في الكيمياء الخضراء والمستدامة", "hse_field": "سلامة الغذاء                                                                     الصحة الصناعية                                                                         (+1)"}, {"name": "Laila Salim Ahmed Al Jahfali", "phone": "+96891199253", "email": "lailasalimjahfali@gmail.com", "specialization": "مهندسة كيميائية وعمليات", "hse_field": "-"}, {"name": "قصي خليفة ضربوه الخضوري", "phone": "91375735", "email": "reses616@gmail.com", "specialization": "مهندس نفط وغاز", "hse_field": "-"}, {"name": "عبدالعزيز عبدالله سليمان الكلباني", "phone": "+96899021148", "email": "abdulaziz.inno.ambass@gmail.com", "specialization": "جيولوجي مع خبرة في إدارة البرامج والابتكار", "hse_field": "-"}, {"name": "Abdullah Hamed Mohammed Almaqhousi", "phone": "+96893303428", "email": "abdulla989878900@gmail.com", "specialization": "فني السلامة والصحة المهنية - متخصص في غاز كبريتيد الهيدروجين", "hse_field": "السلامة المهنية                                                                     الصحة الصناعية                                                                         (+3)"}, {"name": "مصعب سالم حمد المسروري", "phone": "92306548", "email": "m25555sb@gmail.com", "specialization": "مهندس ميكانيكا", "hse_field": "السلامة المهنية"}, {"name": "Sumaiya Alkindi", "phone": "+96895870390", "email": "s.alkindy01@gmail.com", "specialization": "مهندسة كيميائية", "hse_field": "سلامة العمليات                                                                     تقييم المخاطر"}, {"name": "ايمن محمد الغافري", "phone": "+96896046437", "email": "alghafri9604@gmail.com", "specialization": "جيوفيزيائي متخصص في تفسير البيانات الزلزالية وصناعة النفط والغاز", "hse_field": "تقييم المخاطر"}, {"name": "سلطان بن يحيى بن جمعه الحبسي", "phone": "+96895058800", "email": "alhabsi911@gmail.com", "specialization": "غير محدد", "hse_field": "التدريب والتوعية في HSE                                                                     السلامة المهنية"}, {"name": "Abdul Majeed Issa Al Shuaili", "phone": "91989136", "email": "abdulmajeedalshuaili@gmail.com", "specialization": "جيولوجي - تقني مراقبة الطين", "hse_field": "السلامة المهنية                                                                     سلامة العمليات"}, {"name": "عبدالرحمن بن خلفان بن خميس السلماني", "phone": "94454400", "email": "abdulrahmanalsalmani54@gmail.com", "specialization": "اقتصاد الموارد الطبيعية", "hse_field": "-"}, {"name": "ليال درويش السيابي", "phone": "99195589", "email": "iamlayal22@gmail.com", "specialization": "أخصائي إدارة الصحة والسلامة", "hse_field": "السلامة المهنية"}, {"name": "عمر بن سالم بن شويرد اليعقوبي", "phone": "97623919", "email": "salim93346270@gmail.com", "specialization": "مهندس مدني", "hse_field": "-"}, {"name": "Hoor ahmed said Alansari", "phone": "+96894885615", "email": "Hoorahmed7h@gmail.com", "specialization": "تكنولوجيا الأعمال والمعلومات", "hse_field": "-"}, {"name": "ديمة محمد سعيد الحبسي", "phone": "+96897773157", "email": "deema.mo.2001@gmail.com", "specialization": "إدارة النقل واللوجستيات", "hse_field": "-"}, {"name": "إخلاص اكبر الزدجالي", "phone": "93695644", "email": "ekhlasalzedjali@hotmail.com", "specialization": "إدارة اللوجستيات والنقل", "hse_field": "تقييم المخاطر"}, {"name": "Nawaf Hamood Salim Alhusini", "phone": "94683581", "email": "Nawafh023@icloud.com", "specialization": "أخصائي إطفاء والاستجابة للطوارئ", "hse_field": "السلامة من الحرائق                                                                     الاستجابة للطوارئ                                                                         (+2)"}, {"name": "محمد علي سعيد المسروري", "phone": "98564626", "email": "malmasroori781@gmail.com", "specialization": "مهندس ميكانيكا وأخصائي السلامة والصحة المهنية والبيئة", "hse_field": "السلامة المهنية                                                                     الإدارة البيئية                                                                         (+4)"}, {"name": "أفنان بنت سعيد الصوافية", "phone": "+96891255675", "email": "afnan.sawafi@gmail.com", "specialization": "طالب علوم الحاسوب والذكاء الاصطناعي", "hse_field": "-"}, {"name": "ساره ناصر البلوشي", "phone": "+968 95523488", "email": "thesrnh@gmail.com", "specialization": "مهندسة بيئية ومصورة فوتوغرافية", "hse_field": "الإدارة البيئية                                                                     إدارة الجودة"}, {"name": "Bayan Nasser Ali Al-siyabi", "phone": "91701070", "email": "bayannasser123456@gmail.com", "specialization": "طالبة إدارة المخاطر والتأمين", "hse_field": "تقييم المخاطر"}, {"name": "الكوثر مسعود محمد الشريقية", "phone": "+96895865902", "email": "alkawther.99@hotmail.com", "specialization": "إدارة سلسلة التوريد", "hse_field": "-"}, {"name": "مزنة بنت مسعود بن محمد الشريقيه", "phone": "94050888", "email": "muzna934@hotmail.com", "specialization": "إدارة الأعمال وإدارة المخاطر", "hse_field": "تقييم المخاطر"}, {"name": "Seyedilya mirsaeedi", "phone": "99841082", "email": "20257561@mcbs.edu.om", "specialization": "أخرى", "hse_field": "السلامة البيئية                                                                     السلامة المهنية                                                                         (+2)"}, {"name": "Mira Abdullah Salim Albusaidi", "phone": "+96899601767", "email": "mira.albusaidi1@gmail.com", "specialization": "أخصائي أنظمة المعلومات التجارية", "hse_field": "-"}, {"name": "سلمى سليم سالم المحروقية", "phone": "98847431", "email": "ssalmahrouqi246@gmail.com", "specialization": "خريجة كيمياء تطبيقية مع تخصص فرعي في علوم الأرض", "hse_field": "الإدارة البيئية"}, {"name": "Zuwaina Mohammed AlSiyabi", "phone": "79065931", "email": "zuwainaalsiyabia@gmail.com", "specialization": "أخصائي أمن المعلومات وتكنولوجيا المعلومات", "hse_field": "-"}, {"name": "كريمة بنت خصاف بن رامس السعدي", "phone": "79463072", "email": "aldmw396@gmail.com", "specialization": "خريجة آداب مع دورات في التصميم والتكنولوجيا", "hse_field": "-"}, {"name": "لمياء بنت سليمان بن مصبح بن خميس الكلبانية", "phone": "77358008", "email": "llamyaa968@gmail.com", "specialization": "أخصائي تكنولوجيا المعلومات ومدير البيانات", "hse_field": "الصحة والسلامة"}, {"name": "Ibtisam Albalushi", "phone": "+96899135412", "email": "ibtisam944@hotmail.com", "specialization": "مهندس صحة وسلامة وبيئة (HSSE)", "hse_field": "السلامة المهنية                                                                     الإدارة البيئية                                                                         (+7)"}, {"name": "Mohamed Saif Alruzaiqi", "phone": "+968 94363115", "email": "moh.alruzaiqi99@gmail.com", "specialization": "غير محدد", "hse_field": "السلامة المهنية"}, {"name": "Rayan Ibrahim Saleem Al Kalbani", "phone": "99427390", "email": "kalbani@mets-oman.com", "specialization": "كيميائي متخصص في الكيمياء البيئية والتحليلية", "hse_field": "الإدارة البيئية                                                                     الصحة الصناعية                                                                         (+2)"}, {"name": "Muhannad al Nabhnai", "phone": "95254444", "email": "muhannad_309@hotmail.com", "specialization": "أخصائي علوم الحاسوب", "hse_field": "-"}, {"name": "Qais Albahri", "phone": "94762343", "email": "Qaisalbahri22@gmail.com", "specialization": "مهندس كهرباء وحاسوب وشبكات", "hse_field": "-"}, {"name": "عماد بن حميد بن سعيّد بن سليم المسلمي", "phone": "+96897657427", "email": "emad.monster9999@gmail.com", "specialization": "أخصائي الأمن السيبراني وحوسبة الشبكات", "hse_field": "تقييم المخاطر                                                                     الاستجابة للطوارئ                                                                         (+1)"}, {"name": "AlMuaiyad AlRajhi", "phone": "91187718", "email": "Almuaiyad.alrajhi@gmail.com", "specialization": "مصمم جرافيكي وتقنية معلومات", "hse_field": "السلامة المهنية"}, {"name": "Madiha Kazim", "phone": "78692533", "email": "20258358@mcbs.edu.om", "specialization": "طالبة علوم البيانات ومطورة حلول الذكاء الاصطناعي", "hse_field": "الإدارة البيئية                                                                     تقييم المخاطر"}, {"name": "عامر سالم عامر الحجري", "phone": "95557718", "email": "amerhajri2000@gmail.com", "specialization": "مهندس ميكانيكا", "hse_field": "السلامة المهنية                                                                     سلامة العمليات                                                                         (+2)"}, {"name": "Aisha Tariq", "phone": "+96897946802", "email": "aishatariq400@gmail.com", "specialization": "طالبة علوم الحاسوب متخصصة في الذكاء الاصطناعي", "hse_field": "-"}, {"name": "Rehab Alqasmi", "phone": "0096899722522", "email": "rehabnasir@hotmail.com", "specialization": "تقنية المعلومات وصيانة الحاسوب", "hse_field": "-"}, {"name": "ناصر بن سعيد بن ناصر بن سيف السعدي", "phone": "93877200", "email": "alsadinasser2000@gmail.com", "specialization": "مهندس ميكانيكا", "hse_field": "السلامة المهنية                                                                     الاستجابة للطوارئ                                                                         (+1)"}, {"name": "غيثاء سالم رمضان الخنجري", "phone": "92332683", "email": "ghaitha.alkhanjari@gpsoman.com", "specialization": "مهندسة بيئية", "hse_field": "الإدارة البيئية                                                                     تقييم المخاطر                                                                         (+1)"}, {"name": "روان بنت سالم بن محمد الرواحية", "phone": "+96892916165", "email": "rawansalimmohammed@gmail.com", "specialization": "مهندسة مدنية حديثة التخرج", "hse_field": "السلامة المهنية"}, {"name": "حمد بن خليفة الهنائي", "phone": "90206212", "email": "eng.hmdalhina1@gmail.com", "specialization": "مهندس ميكانيكا - صيانة وتشغيل محطات الطاقة والمياه", "hse_field": "سلامة العمليات"}, {"name": "أنس بن خميس بن سعيد البادي", "phone": "92558323", "email": "anas92558b@gmail.com", "specialization": "حاصل على دبلوم جامعي", "hse_field": "تقييم المخاطر"}, {"name": "Mohammed Ibrahim AlAmri", "phone": "96897697667", "email": "mohammmedalamri090@gmail.com", "specialization": "أمن المعلومات والأمن السيبراني", "hse_field": "تقييم المخاطر                                                                     الاستجابة للطوارئ"}, {"name": "آيه جمعه خميس الحديديه", "phone": "93947771", "email": "alhadidiaayyo@gmail.com", "specialization": "مهندس كهرباء", "hse_field": "-"}, {"name": "Hamda Mohammad Jama Bait Ishaq", "phone": "99161135", "email": "leaklock09@gmail.com", "specialization": "إدارة الصحة والسلامة", "hse_field": "السلامة المهنية                                                                     الصحة الصناعية                                                                         (+2)"}, {"name": "ABIR SALEH SAIF ALRABIEI", "phone": "+96894214494", "email": "a.s.s.alrabiei@gmail.com", "specialization": "أخصائي تحقيقات الصحة المهنية", "hse_field": "الصحة المهنية                                                                     تقييم المخاطر"}, {"name": "منى سعيد احمد المقدم", "phone": "+96899416084", "email": "munaalmuqaddam08@gmail.com", "specialization": "أخصائي تسويق رقمي ومترجم", "hse_field": "-"}, {"name": "صالح بن محمد بن راشد الفلاحي", "phone": "+٩٦٨٩٤٧٦٦٧٠٦", "email": "salooh7300@gmail.com", "specialization": "مهندس عمليات/كيميائي", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+1)"}, {"name": "Israa Al Rashdi", "phone": "97520090", "email": "israaalrashdi5@gmail.com", "specialization": "مهندسة برمجيات متخصصة في علوم البيانات والذكاء الاصطناعي", "hse_field": "-"}, {"name": "Nawar salim alhasani", "phone": "99070122", "email": "nawwar.alhasani@gmail.com", "specialization": "أخصائية تكنولوجيا المعلومات والأمن السيبراني", "hse_field": "الاستجابة للطوارئ                                                                     تقييم المخاطر"}, {"name": "Wafa Suhail Shamas", "phone": "+96890113377", "email": "wafashamas24@gmail.com", "specialization": "أخصائي أمن المعلومات وتطوير الألعاب", "hse_field": "-"}, {"name": "قيس بن احمد بن سعيد التوبي", "phone": "95253835", "email": "qais2bz@gmail.com", "specialization": "مهندس ميكانيكا", "hse_field": "السلامة المهنية"}, {"name": "Sara Said Al Abri", "phone": "+96890953594", "email": "sara.alabrihse@gmail.com", "specialization": "قائد فريق الصحة والسلامة والبيئة - النفط والغاز وإدارة النفايات", "hse_field": "السلامة المهنية                                                                     الإدارة البيئية                                                                         (+4)"}, {"name": "محمد عبدالله الحجري", "phone": "+96893311409", "email": "hajrimhed@gmail.com", "specialization": "مهندس ميكانيكا وصناعي", "hse_field": "السلامة المهنية                                                                     السلامة من الحرائق                                                                         (+1)"}, {"name": "وسن بنت عبدالمجيد بن حسن الزدجالية", "phone": "93980031", "email": "wsn.200027@gmail.com", "specialization": "مهندس كيميائي", "hse_field": "سلامة العمليات                                                                     تقييم المخاطر"}, {"name": "ماهر علي المنذري", "phone": "99366801", "email": "mahir.almandhari@gmail.com", "specialization": "مهندس بيئي متخصص في السلامة والصحة المهنية والإدارة البيئية", "hse_field": "السلامة المهنية                                                                     الإدارة البيئية                                                                         (+1)"}, {"name": "FAISAL MOHAMMED SALIM MAHFOODH  AL SHAIKH", "phone": "93828448", "email": "Faisal.moha3d@gmail.com", "specialization": "مهندس ميكانيكا", "hse_field": "السلامة المهنية"}, {"name": "الأشرف بن خليفة الشماخي", "phone": "+96895524980", "email": "Alashraf.kh@gmail.com", "specialization": "مهندس كهرباء متخصص في الصيانة والطاقة المتجددة", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+2)"}, {"name": "خلفان علي محمد المعمري", "phone": "94660700", "email": "kalhfan123@gmail.com", "specialization": "مهندس ميكانيكا", "hse_field": "السلامة المهنية"}, {"name": "صالح بن عبدالعزيز بن صالح الراسبي", "phone": "96932003", "email": "omano2899@gmail.com", "specialization": "مهندس صناعي", "hse_field": "بيئة العمل"}, {"name": "عبدالرحمن بن علي الغافري", "phone": "96992668", "email": "abdarhman-alghafri@hotmail.com", "specialization": "أخصائي البنية التحتية لتكنولوجيا المعلومات", "hse_field": "-"}, {"name": "Alyas said alisamili", "phone": "97101829", "email": "elyassaid9718@gmail.com", "specialization": "مهندس كهرباء ومختص السلامة والصحة المهنية والبيئة", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+3)"}, {"name": "محمد عبدالله الزهيمي", "phone": "90115507", "email": "mohammed.alzehei@gmail.com", "specialization": "مهندس صناعي متخصص في إدارة المرافق وإدارة الأصول", "hse_field": "الإدارة البيئية                                                                     سلامة العمليات                                                                         (+1)"}, {"name": "Abdallah Saud Mohammed Alhumidi", "phone": "97601227", "email": "abdallah.alhamidi12@gmail.com", "specialization": "أخصائي علوم بيئية", "hse_field": "الإدارة البيئية"}, {"name": "البلجاء الندابي", "phone": "92491788", "email": "albljaaalnadabi21@gmail.com", "specialization": "مهندس أتمتة وروبوتات", "hse_field": "-"}, {"name": "الزهراء بنت علي الكلبانية", "phone": "79288077", "email": "alzahraa.ali2001@gmail.com", "specialization": "الإدارة البيئية", "hse_field": "أنظمة إدارة HSE                                                                     التدريب والتوعية في HSE                                                                         (+2)"}, {"name": "العنود بنت زهران بن مهنا الرجيبية", "phone": "94609497", "email": "alralanod@gmail.com", "specialization": "مهندس إلكترونيات واتصالات", "hse_field": "-"}, {"name": "الآء بنت عامر بن مبارك الحضرمية", "phone": "91169044", "email": "alaa.hadhrami97@gmail.com", "specialization": "مهندس كيميائي", "hse_field": "السلامة المهنية                                                                     تقييم المخاطر                                                                         (+1)"}, {"name": "عماد بن عبدالله بن سليمان الكلباني", "phone": "91760041", "email": "3madalkalbani@gmail.com", "specialization": "طالب هندسة ميكانيكية", "hse_field": "-"}, {"name": "نبهان احمد سعيد النبهاني", "phone": "93280877", "email": "mynameisnabhan1@gmail.com", "specialization": "علوم الحاسوب مع التخصص في أنظمة المعلومات وإدارة البيانات", "hse_field": "-"}, {"name": "رفال سيف الإسماعيلي", "phone": "91291390", "email": "refalszm@gmail.con", "specialization": "مهندس كيميائي", "hse_field": "أمان العمليات                                                                     الإدارة البيئية"}, {"name": "Istabraq Yahya Khalid AL Ayisari", "phone": "98807466", "email": "es4488@icloud.com", "specialization": "طالب مساحة الكميات وإدارة التكاليف", "hse_field": "-"}, {"name": "Mohammed Yahya Mohamme Alwardi", "phone": "95903625", "email": "mohammed.alwardi2002@hotmail.com", "specialization": "تقني كهربائي متخصص في أنظمة الطاقة المتجددة", "hse_field": "السلامة المهنية"}, {"name": "Asil Alshukaili", "phone": "96610667", "email": "aaseelyasieralshukaili@gmail.com", "specialization": "كيميائي عام مع تخصص فرعي في الرياضيات", "hse_field": "الصحة الصناعية"}, {"name": "خالد بن ناصر الفلاحي", "phone": "96018388", "email": "khalidnass14@gmail.com", "specialization": "مهندس ميكاترونيكس", "hse_field": "-"}, {"name": "صفيه احمد حمود الغنيمي", "phone": "92765591", "email": "oman78082@gmail.com", "specialization": "مهندس أجهزة قياس وتحكم", "hse_field": "السلامة المهنية                                                                     الصحة الصناعية"}, {"name": "أماني بنت علي بن سعيد الفزارية", "phone": "94641551", "email": "amani91551@gmail.com", "specialization": "مهندس مدني", "hse_field": "سلامة البناء"}, {"name": "نوف سلطان حمد المنعي", "phone": "92956977", "email": "noof.iqv@gmail.com", "specialization": "مهندسة كهرباء وحاسوب", "hse_field": "-"}, {"name": "عبدالله أحمد كقيبل", "phone": "98800007", "email": "busaliim10@gmail.com", "specialization": "مهندس كهربائي متخصص في أنظمة الطاقة والكهرباء", "hse_field": "-"}, {"name": "Dhuha Alsaadi", "phone": "95534503", "email": "dohakhamis98@gmail.com", "specialization": "مهندسة كهرباء - قوى كهربائية", "hse_field": "السلامة المهنية"}]};
+
+let state = { teams: [], unassigned: [], sortBy: 'name', search: '', nextTeamNum: 1000, schedule: null, evaluations: {} };
+
+function init(){
+  // Load formed teams. Mark each member as "original"
+  state.teams = ORIGINAL_DATA.formed_teams.map(t=>({
+    team_num: t.team_num,
+    team_name: t.team_name,
+    members: t.members.map(m=>({...m, original:true})),
+    // Lock teams that are already FULL (4 members). Open teams with < 4 members so we can fill them.
+    locked: t.members.length >= MAX_TEAM_SIZE,
+    is_existing: true
+  }));
+  state.unassigned = ORIGINAL_DATA.unassigned.map(m=>({...m, original:false}));
+  
+  // Calculate how many NEW teams we need for the remaining unassigned
+  // After filling open existing teams, how many will remain?
+  const seatsInOpenTeams = state.teams
+    .filter(t => !t.locked)
+    .reduce((sum, t) => sum + (MAX_TEAM_SIZE - t.members.length), 0);
+  const remainingAfterFill = Math.max(0, state.unassigned.length - seatsInOpenTeams);
+  const newTeamsNeeded = Math.ceil(remainingAfterFill / MAX_TEAM_SIZE);
+  
+  let startNum = Math.max(...state.teams.map(t=>t.team_num)) + 1;
+  for(let i=0; i<newTeamsNeeded; i++){
+    state.teams.push({
+      team_num: startNum + i,
+      team_name: `فريق جديد ${i+1}`,
+      members: [],
+      locked: false,
+      is_existing: false
+    });
+  }
+  state.nextTeamNum = startNum + newTeamsNeeded;
+  render();
+}
+
+const sortFns = {
+  name: (a,b)=> a.name.localeCompare(b.name, 'ar'),
+  spec: (a,b)=> (a.specialization||'').localeCompare(b.specialization||'', 'ar') || a.name.localeCompare(b.name, 'ar'),
+  hse: (a,b)=> (a.hse_field||'').localeCompare(b.hse_field||'', 'ar') || a.name.localeCompare(b.name, 'ar')
+};
+
+function render(){
+  renderStats();
+  renderUnassigned();
+  renderTeams();
+}
+
+function renderStats(){
+  const totalP = state.unassigned.length + state.teams.reduce((s,t)=>s+t.members.length,0);
+  const fullTeams = state.teams.filter(t=>t.members.length===MAX_TEAM_SIZE).length;
+  const partialExisting = state.teams.filter(t=>t.is_existing && t.members.length < MAX_TEAM_SIZE).length;
+  const newTeamsCount = state.teams.filter(t=>!t.is_existing).length;
+  const newWithMembers = state.teams.filter(t=>!t.is_existing && t.members.length>0).length;
+  
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat"><div class="v">${totalP}</div><div class="l">إجمالي المشاركين</div></div>
+    <div class="stat warn"><div class="v">${state.unassigned.length}</div><div class="l">بدون فريق</div></div>
+    <div class="stat"><div class="v">${fullTeams}</div><div class="l">فرق مكتملة (4/4)</div></div>
+    <div class="stat danger"><div class="v">${partialExisting}</div><div class="l">فرق قائمة ناقصة</div></div>
+    <div class="stat info"><div class="v">${newTeamsCount}</div><div class="l">فرق جديدة</div></div>
+    <div class="stat"><div class="v">${newWithMembers}</div><div class="l">فرق جديدة قيد التشكيل</div></div>
+  `;
+  document.getElementById('unassignedCount').textContent = state.unassigned.length;
+}
+
+function renderUnassigned(){
+  const container = document.getElementById('unassignedList');
+  let list = [...state.unassigned];
+  
+  if(state.search){
+    const q = state.search.toLowerCase();
+    list = list.filter(p =>
+      (p.name||'').toLowerCase().includes(q) ||
+      (p.specialization||'').toLowerCase().includes(q) ||
+      (p.hse_field||'').toLowerCase().includes(q)
+    );
+  }
+  list.sort(sortFns[state.sortBy]);
+  
+  if(list.length===0){
+    container.innerHTML = '<div class="empty-msg">✨ تم توزيع جميع المشاركين</div>';
+    return;
+  }
+  
+  container.innerHTML = list.map(p=>`
+    <div class="participant-card" draggable="true" data-id="${escapeHtml(p.email||p.name)}">
+      <div class="pc-name">${escapeHtml(p.name)}</div>
+      <div class="pc-spec">▸ ${escapeHtml(p.specialization||'غير محدد')}</div>
+      <div class="pc-meta">
+        ${p.phone ? `<span class="ph">📱 ${escapeHtml(p.phone)}</span>` : ''}
+        ${p.hse_field ? `<span>🛡 ${escapeHtml(p.hse_field).slice(0,30)}</span>` : ''}
+      </div>
+    </div>
+  `).join('');
+  
+  container.querySelectorAll('.participant-card').forEach(card=>{
+    card.addEventListener('dragstart', e=>{
+      e.dataTransfer.setData('text/plain', JSON.stringify({type:'unassigned', id:card.dataset.id}));
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', ()=>card.classList.remove('dragging'));
+  });
+}
+
+function renderTeams(){
+  const area = document.getElementById('teamsArea');
+  
+  // Categories:
+  // 1. Full existing teams (locked) - sort first
+  // 2. Partial existing teams (NEED filling) - high priority, on top
+  // 3. New teams - bottom
+  const fullExisting = state.teams.filter(t => t.is_existing && t.members.length === MAX_TEAM_SIZE);
+  const partialExisting = state.teams.filter(t => t.is_existing && t.members.length < MAX_TEAM_SIZE)
+    .sort((a,b) => b.members.length - a.members.length);
+  const newTeams = state.teams.filter(t => !t.is_existing)
+    .sort((a,b) => b.members.length - a.members.length);
+  
+  let html = '';
+  
+  // Partial existing first - they need attention
+  if(partialExisting.length){
+    html += `
+      <section class="teams-section">
+        <h2 class="section-title">
+          <span class="dot" style="background:var(--accent)"></span>
+          ⚠ فرق قائمة تحتاج إكمال
+          <span class="count">${partialExisting.length} فريق · أولوية عالية</span>
+        </h2>
+        <div class="teams-grid">
+          ${partialExisting.map(renderTeamCard).join('')}
+        </div>
+      </section>`;
+  }
+  
+  // New teams
+  html += `
+    <section class="teams-section">
+      <h2 class="section-title">
+        <span class="dot" style="background:var(--primary)"></span>
+        فرق جديدة قيد التشكيل
+        <span class="count">${newTeams.length} فريق · أقصى 4 لكل فريق</span>
+      </h2>
+      <div class="teams-grid">
+        ${newTeams.map(renderTeamCard).join('')}
+        <div class="team-card new-team-card" id="addTeamBtn">
+          <span class="plus">+</span>
+          <span>إضافة فريق جديد</span>
+        </div>
+      </div>
+    </section>`;
+  
+  // Full existing teams last (locked)
+  if(fullExisting.length){
+    html += `
+      <section class="teams-section">
+        <h2 class="section-title">
+          <span class="dot" style="background:#5a6b8c"></span>
+          🔒 الفرق المكتملة (محمية)
+          <span class="count">${fullExisting.length} فريق</span>
+        </h2>
+        <div class="teams-grid">
+          ${fullExisting.map(renderTeamCard).join('')}
+        </div>
+      </section>`;
+  }
+  
+  area.innerHTML = html;
+  
+  area.querySelectorAll('.team-card[data-tn]').forEach(card=>{
+    const tn = parseInt(card.dataset.tn);
+    const team = state.teams.find(t=>t.team_num===tn);
+    
+    if(!team.locked){
+      card.addEventListener('dragover', e=>{
+        e.preventDefault();
+        if(team.members.length < MAX_TEAM_SIZE) card.classList.add('drag-over');
+      });
+      card.addEventListener('dragleave', ()=>card.classList.remove('drag-over'));
+      card.addEventListener('drop', e=>{
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+        handleDrop(data, tn);
+      });
+    }
+    
+    // Only NEW (not original) members can be dragged
+    card.querySelectorAll('.slot.filled:not(.original)').forEach(slot=>{
+      if(team.locked) return;
+      slot.addEventListener('dragstart', e=>{
+        e.stopPropagation();
+        e.dataTransfer.setData('text/plain', JSON.stringify({
+          type:'team', fromTeam:tn, id:slot.dataset.id
+        }));
+        slot.classList.add('dragging');
+      });
+      slot.addEventListener('dragend', ()=>slot.classList.remove('dragging'));
+    });
+    
+    card.querySelectorAll('.slot-remove').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        e.stopPropagation();
+        removeMember(tn, btn.dataset.id);
+      });
+    });
+    
+    if(!team.is_existing){
+      const nameEl = card.querySelector('.team-name');
+      if(nameEl){
+        nameEl.style.cursor = 'pointer';
+        nameEl.title = 'انقر مرتين للتعديل';
+        nameEl.addEventListener('dblclick', ()=>{
+          const newName = prompt('تعديل اسم الفريق:', team.team_name);
+          if(newName && newName.trim()){
+            team.team_name = newName.trim();
+            render();
+          }
+        });
+      }
+    }
+  });
+  
+  const addBtn = document.getElementById('addTeamBtn');
+  if(addBtn){
+    addBtn.addEventListener('click', ()=>{
+      const newTeam = {
+        team_num: state.nextTeamNum++,
+        team_name: `فريق جديد ${state.teams.filter(t=>!t.is_existing).length + 1}`,
+        members: [], locked: false, is_existing: false
+      };
+      state.teams.push(newTeam);
+      render();
+      toast('تمت إضافة فريق جديد');
+    });
+  }
+}
+
+function renderTeamCard(team){
+  const isFull = team.members.length >= MAX_TEAM_SIZE;
+  const isEmpty = team.members.length === 0;
+  const isPartialExisting = team.is_existing && !isFull;
+  
+  const slots = [];
+  for(let i=0; i<MAX_TEAM_SIZE; i++){
+    const m = team.members[i];
+    if(m){
+      const isOriginal = m.original;
+      slots.push(`
+        <div class="slot filled ${isOriginal?'original':''}" 
+             draggable="${(team.locked || isOriginal)?'false':'true'}" 
+             data-id="${escapeHtml(m.email||m.name)}">
+          <div class="slot-content">
+            <div class="slot-name">
+              ${isOriginal?'<span class="slot-badge">أصلي</span>':''}${escapeHtml(m.name)}
+            </div>
+            <div class="slot-spec">${escapeHtml(m.specialization||'غير محدد')}</div>
+          </div>
+          ${(team.locked || isOriginal) ? '' : `<button class="slot-remove" data-id="${escapeHtml(m.email||m.name)}" title="إزالة">✕</button>`}
+        </div>
+      `);
+    } else {
+      slots.push(`<div class="slot empty">سحب مشارك</div>`);
+    }
+  }
+  
+  let statusClass = 'partial', statusText = `${team.members.length}/${MAX_TEAM_SIZE}`;
+  if(isFull) { statusClass = 'full'; statusText = `4/4 ✓ مكتمل`; }
+  else if(isEmpty) { statusClass='empty'; statusText='فارغ — ابدأ بالسحب'; }
+  else if(isPartialExisting) { statusClass='partial-existing'; statusText=`${team.members.length}/4 — يحتاج ${MAX_TEAM_SIZE-team.members.length}`; }
+  
+  let cardClass = '';
+  if(isFull) cardClass = 'full';
+  if(team.locked) cardClass += ' locked';
+  if(isPartialExisting) cardClass = 'partial-existing';
+  
+  let scheduleHtml = '';
+  if(team.scheduled_date && team.scheduled_start){
+    const d = new Date(team.scheduled_date);
+    const dayName = d.toLocaleDateString('ar', {weekday:'short'});
+    scheduleHtml = `
+      <div style="background:rgba(59,130,246,.15); border:1px solid var(--info); border-radius:6px;
+                   padding:5px 8px; margin-bottom:8px; font-size:11px; display:flex;
+                   justify-content:space-between; align-items:center; gap:6px;">
+        <span style="color:#a5c8f5">📅 ${dayName} ${team.scheduled_date}</span>
+        <span style="direction:ltr; font-family:monospace; color:#fff; font-weight:700">
+          ${team.scheduled_start} - ${team.scheduled_end}
+        </span>
+      </div>
+    `;
+  }
+  
+  // Evaluation score badge
+  let evalHtml = '';
+  const ev = state.evaluations[team.team_name];
+  if(ev && Object.keys(ev.scores).length > 0){
+    const calc = calcTotal(ev);
+    const pct = (calc.total / 10) * 100;
+    evalHtml = `
+      <div style="background:linear-gradient(135deg,#1a1432,#2a1f4a); border:1px solid #8b5cf6; 
+                  border-radius:6px; padding:5px 8px; margin-bottom:8px; font-size:11px;
+                  display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <span style="color:#cfc6f0">⭐ ${calc.complete?'تقييم مكتمل':'تقييم جزئي'}</span>
+        <span style="font-family:'Reem Kufi'; color:#fff; font-weight:900; font-size:13px">
+          ${calc.total.toFixed(2)}<span style="font-size:9px; opacity:.7">/10</span>
+        </span>
+      </div>
+    `;
+  }
+  
+  return `
+    <div class="team-card ${cardClass}" data-tn="${team.team_num}">
+      <div class="team-head">
+        <div class="team-name">${escapeHtml(team.team_name)}</div>
+        <div class="team-num">#${team.team_num}</div>
+      </div>
+      <div class="team-status ${statusClass}">${statusText}</div>
+      ${scheduleHtml}
+      ${evalHtml}
+      <div class="slots">${slots.join('')}</div>
+    </div>
+  `;
+}
+
+function handleDrop(data, toTeamNum){
+  const team = state.teams.find(t=>t.team_num===toTeamNum);
+  if(team.locked){ toast('هذا الفريق مكتمل ومقفل','warn'); return; }
+  if(team.members.length >= MAX_TEAM_SIZE){ toast('الفريق ممتلئ (4/4)','warn'); return; }
+  
+  let member = null;
+  if(data.type === 'unassigned'){
+    const idx = state.unassigned.findIndex(p=>(p.email||p.name)===data.id);
+    if(idx<0) return;
+    member = state.unassigned.splice(idx,1)[0];
+  } else if(data.type === 'team'){
+    if(data.fromTeam === toTeamNum) return;
+    const fromTeam = state.teams.find(t=>t.team_num===data.fromTeam);
+    if(!fromTeam || fromTeam.locked) return;
+    const idx = fromTeam.members.findIndex(p=>(p.email||p.name)===data.id && !p.original);
+    if(idx<0) return;
+    member = fromTeam.members.splice(idx,1)[0];
+    // If this team was existing & full, it might now become partial - unlock it (but keep is_existing flag)
+    if(fromTeam.is_existing && fromTeam.members.length < MAX_TEAM_SIZE){
+      fromTeam.locked = false;
+    }
+  }
+  if(member){
+    team.members.push(member);
+    // If this fills an existing partial team, lock it
+    if(team.is_existing && team.members.length === MAX_TEAM_SIZE){
+      team.locked = true;
+    }
+    render();
+    toast(`تم نقل ${member.name} → ${team.team_name}`);
+  }
+}
+
+function removeMember(teamNum, memberId){
+  const team = state.teams.find(t=>t.team_num===teamNum);
+  if(!team || team.locked) return;
+  const idx = team.members.findIndex(p=>(p.email||p.name)===memberId && !p.original);
+  if(idx<0) return;
+  const m = team.members.splice(idx,1)[0];
+  delete m.original;
+  state.unassigned.push(m);
+  // Reopen if was just-locked
+  team.locked = false;
+  render();
+  toast(`تم إعادة ${m.name} للقائمة`);
+}
+
+function autoFill(){
+  // Find all teams that have space (existing partial + new)
+  const targetTeams = state.teams.filter(t => !t.locked && t.members.length < MAX_TEAM_SIZE);
+  if(targetTeams.length === 0){ toast('لا توجد فرق متاحة','warn'); return; }
+  
+  function categoryOf(p){
+    const s = (p.specialization||'').toLowerCase();
+    if(/ذكاء|بيانات|تحليل/.test(s)) return 'AI';
+    if(/حاسوب|برمج|تطوير|تطبيق|نظم|تكنولوجيا|تقنية/.test(s)) return 'IT';
+    if(/أمن|سيبراني/.test(s)) return 'CYBER';
+    if(/ميكانيك/.test(s)) return 'MECH';
+    if(/كهرب|إلكترون|تحكم/.test(s)) return 'ELEC';
+    if(/كيميا|عمليات/.test(s)) return 'CHEM';
+    if(/سلامة|صحة|hse|hsse|إطفاء/.test(s)) return 'HSE';
+    if(/بيئ/.test(s)) return 'ENV';
+    if(/نفط|غاز|طاقة|بترول|جيول/.test(s)) return 'OIL';
+    if(/مدني/.test(s)) return 'CIVIL';
+    if(/صناعي|أتمتة|روبوت/.test(s)) return 'IND';
+    if(/نقل|لوجست|توريد/.test(s)) return 'LOG';
+    if(/أعمال|موارد|تسويق/.test(s)) return 'BIZ';
+    if(/ممرض|طبي|أحياء/.test(s)) return 'MED';
+    return 'OTHER';
+  }
+  
+  const buckets = {};
+  state.unassigned.forEach(p=>{
+    const c = categoryOf(p);
+    (buckets[c] = buckets[c]||[]).push(p);
+  });
+  
+  // Round-robin pull from buckets (largest first to spread)
+  const ordered = [];
+  while(Object.values(buckets).some(b=>b.length>0)){
+    Object.keys(buckets).sort((a,b)=>buckets[b].length-buckets[a].length).forEach(k=>{
+      if(buckets[k].length){ ordered.push(buckets[k].shift()); }
+    });
+  }
+  
+  // Distribute, prioritizing existing partial teams first
+  const sortedTargets = [...targetTeams].sort((a,b) => {
+    // Existing partial teams first
+    if(a.is_existing && !b.is_existing) return -1;
+    if(!a.is_existing && b.is_existing) return 1;
+    // Among same type, fewer empty seats = lower priority for round-robin (fill them first)
+    return (MAX_TEAM_SIZE - a.members.length) - (MAX_TEAM_SIZE - b.members.length);
+  });
+  
+  let count = 0;
+  for(const member of ordered){
+    // Find first team with space (round-robin among new teams, fill existing partials first)
+    let placed = false;
+    for(const t of sortedTargets){
+      if(t.members.length < MAX_TEAM_SIZE){
+        t.members.push(member);
+        const i = state.unassigned.findIndex(p=>(p.email||p.name)===(member.email||member.name));
+        if(i>=0) state.unassigned.splice(i,1);
+        if(t.is_existing && t.members.length === MAX_TEAM_SIZE) t.locked = true;
+        placed = true;
+        count++;
+        break;
+      }
+    }
+    if(!placed) break;
+    // Re-sort after each placement so we balance new teams round-robin style
+    sortedTargets.sort((a,b) => {
+      if(a.is_existing && !b.is_existing && a.members.length < MAX_TEAM_SIZE) return -1;
+      if(!a.is_existing && b.is_existing && b.members.length < MAX_TEAM_SIZE) return 1;
+      return a.members.length - b.members.length;
+    });
+  }
+  
+  render();
+  toast(`تم التوزيع التلقائي · ${count} مشارك`);
+}
+
+function exportExcel(){
+  const wb = XLSX.utils.book_new();
+  
+  // ============ SHEET 1: HORIZONTAL LAYOUT - one team per row ============
+  const horizHeader = ['رقم الفريق','اسم الفريق','نوع الفريق','عدد الأعضاء','تاريخ المقابلة','من','إلى'];
+  for(let i=1; i<=MAX_TEAM_SIZE; i++){
+    horizHeader.push(`العضو ${i}`, `جوال ${i}`, `تخصص ${i}`);
+  }
+  const horiz = [horizHeader];
+  
+  // Sort: by schedule (if any) first, then by completeness
+  const sortedTeams = [...state.teams].sort((a,b) => {
+    if(a.scheduled_date && b.scheduled_date){
+      if(a.scheduled_date !== b.scheduled_date) return a.scheduled_date.localeCompare(b.scheduled_date);
+      return a.scheduled_start.localeCompare(b.scheduled_start);
+    }
+    if(a.scheduled_date) return -1;
+    if(b.scheduled_date) return 1;
+    return b.members.length - a.members.length;
+  });
+  
+  sortedTeams.forEach(t=>{
+    const row = [
+      t.team_num,
+      t.team_name,
+      t.is_existing ? 'قائم' : 'جديد',
+      t.members.length,
+      t.scheduled_date || '',
+      t.scheduled_start || '',
+      t.scheduled_end || ''
+    ];
+    for(let i=0; i<MAX_TEAM_SIZE; i++){
+      const m = t.members[i];
+      if(m){
+        row.push(m.name, m.phone || '', m.specialization || '');
+      } else {
+        row.push('', '', '');
+      }
+    }
+    horiz.push(row);
+  });
+  
+  if(state.unassigned.length){
+    horiz.push([]);
+    horiz.push(['—','بدون فريق (لم يُوزَّعوا بعد)','—', state.unassigned.length, '', '', '']);
+    for(let i=0; i<state.unassigned.length; i+=MAX_TEAM_SIZE){
+      const row = ['', '', '', '', '', '', ''];
+      for(let j=0; j<MAX_TEAM_SIZE; j++){
+        const m = state.unassigned[i+j];
+        if(m){
+          row.push(m.name, m.phone || '', m.specialization || '');
+        } else {
+          row.push('', '', '');
+        }
+      }
+      horiz.push(row);
+    }
+  }
+  
+  const ws1 = XLSX.utils.aoa_to_sheet(horiz);
+  ws1['!cols'] = [
+    {wch:10}, {wch:32}, {wch:10}, {wch:10},
+    {wch:13}, {wch:8}, {wch:8},
+    {wch:28}, {wch:14}, {wch:32},
+    {wch:28}, {wch:14}, {wch:32},
+    {wch:28}, {wch:14}, {wch:32},
+    {wch:28}, {wch:14}, {wch:32}
+  ];
+  if(!ws1['!views']) ws1['!views']=[{}]; ws1['!views'][0].RTL = true;
+  ws1['!freeze'] = {xSplit:0, ySplit:1};
+  XLSX.utils.book_append_sheet(wb, ws1, 'الفرق (أفقي)');
+  
+  // ============ SHEET 2: Detailed list ============
+  const detail = [['رقم الفريق','اسم الفريق','نوع الفريق','تاريخ المقابلة','من','إلى','اسم المشارك','نوع العضوية','التخصص','رقم الهاتف','البريد الإلكتروني','مجال HSE']];
+  state.teams.forEach(t=>{
+    t.members.forEach(m=>{
+      detail.push([
+        t.team_num, t.team_name,
+        t.is_existing?'قائم':'جديد',
+        t.scheduled_date || '', t.scheduled_start || '', t.scheduled_end || '',
+        m.name, m.original?'أصلي':'مُضاف',
+        m.specialization||'', m.phone||'', m.email||'', m.hse_field||''
+      ]);
+    });
+  });
+  state.unassigned.forEach(m=>{
+    detail.push(['—','بدون فريق','—','','','', m.name, '—', m.specialization||'', m.phone||'', m.email||'', m.hse_field||'']);
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(detail);
+  ws2['!cols'] = [{wch:10},{wch:30},{wch:10},{wch:13},{wch:8},{wch:8},{wch:30},{wch:11},{wch:40},{wch:14},{wch:30},{wch:30}];
+  if(!ws2['!views']) ws2['!views']=[{}]; ws2['!views'][0].RTL = true;
+  XLSX.utils.book_append_sheet(wb, ws2, 'القائمة التفصيلية');
+  
+  // ============ SHEET 3: Interview schedule (if applied) ============
+  if(state.schedule && state.schedule.length){
+    const sch = [['التاريخ','اليوم','الوقت من','الوقت إلى','رقم الفريق','اسم الفريق','عدد الأعضاء','الأعضاء','نوع الفترة']];
+    state.schedule.forEach(day => {
+      const d = new Date(day.date);
+      const dayName = d.toLocaleDateString('ar', {weekday:'long'});
+      day.timeline.forEach(item => {
+        if(item.type === 'team'){
+          sch.push([
+            day.date, dayName, item.start, item.end,
+            item.team.team_num, item.team.team_name,
+            item.team.members.length,
+            item.team.members.map(m=>m.name).join(' | '),
+            'مقابلة'
+          ]);
+        } else {
+          sch.push([day.date, dayName, item.start, item.end, '—', item.label, '—', '—', 'استراحة']);
+        }
+      });
+    });
+    const ws3 = XLSX.utils.aoa_to_sheet(sch);
+    ws3['!cols'] = [{wch:13},{wch:12},{wch:8},{wch:8},{wch:10},{wch:30},{wch:10},{wch:60},{wch:10}];
+    if(!ws3['!views']) ws3['!views']=[{}]; ws3['!views'][0].RTL = true;
+    ws3['!freeze'] = {xSplit:0, ySplit:1};
+    XLSX.utils.book_append_sheet(wb, ws3, 'جدول المقابلات');
+  }
+  
+  const today = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `قوائم_الفرق_${today}.xlsx`);
+  toast('تم تصدير الملف بنجاح ✓');
+}
+
+// ==================== SCHEDULE FUNCTIONS ====================
+const BREAKS = [
+  { start: '11:00', end: '11:15', label: 'استراحة قهوة ☕' },
+  { start: '13:00', end: '13:15', label: 'استراحة صلاة الظهر 🕌' }
+];
+const DEFAULT_SLOT_DURATION = 10;
+
+// Read the currently-selected slot duration from the form (with validation)
+function getSlotDuration(){
+  const sel = document.getElementById('schDuration');
+  if(!sel) return DEFAULT_SLOT_DURATION;
+  if(sel.value === 'custom'){
+    const custom = parseInt(document.getElementById('schCustomDuration').value);
+    if(!custom || custom < 1) return DEFAULT_SLOT_DURATION;
+    return Math.min(custom, 180); // cap at 3 hours
+  }
+  return parseInt(sel.value) || DEFAULT_SLOT_DURATION;
+}
+
+// Convert "HH:MM" to total minutes
+function timeToMin(t){
+  const [h,m] = t.split(':').map(Number);
+  return h*60 + m;
+}
+function minToTime(m){
+  const h = Math.floor(m/60);
+  const min = m%60;
+  return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+}
+
+// Generate available slots in one day, accounting for breaks
+function generateDaySlots(startTime, endTime, slotDuration){
+  if(!slotDuration) slotDuration = getSlotDuration();
+  const slots = [];
+  const startMin = timeToMin(startTime);
+  const endMin = timeToMin(endTime);
+  const breakRanges = BREAKS.map(b => ({s: timeToMin(b.start), e: timeToMin(b.end), label: b.label}));
+  
+  let cur = startMin;
+  while(cur + slotDuration <= endMin){
+    const slotEnd = cur + slotDuration;
+    
+    // Check break overlap
+    let inBreak = null;
+    for(const br of breakRanges){
+      if(cur < br.e && slotEnd > br.s){ inBreak = br; break; }
+    }
+    if(inBreak){
+      cur = inBreak.e; // Skip to break end
+      continue;
+    }
+    slots.push({start: minToTime(cur), end: minToTime(slotEnd)});
+    cur = slotEnd;
+  }
+  return slots;
+}
+
+// Calculate per-day capacity
+function dayCapacity(startTime, endTime, slotDuration){
+  return generateDaySlots(startTime, endTime, slotDuration).length;
+}
+
+// Build the dates input list based on day count
+function rebuildDatesList(){
+  const count = parseInt(document.getElementById('schDayCount').value);
+  const list = document.getElementById('datesList');
+  
+  // Preserve existing dates if available
+  const existing = Array.from(list.querySelectorAll('input[type="date"]')).map(i => i.value);
+  
+  // Default: today + consecutive days
+  const today = new Date();
+  const items = [];
+  for(let i=0; i<count; i++){
+    let val = existing[i];
+    if(!val){
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      val = d.toISOString().slice(0,10);
+    }
+    items.push(`
+      <div class="date-row">
+        <input type="date" value="${val}">
+      </div>
+    `);
+  }
+  list.innerHTML = items.join('');
+}
+
+// Compute the full schedule
+function computeSchedule(){
+  const startTime = document.getElementById('schStart').value;
+  const endTime = document.getElementById('schEnd').value;
+  const slotDuration = getSlotDuration();
+  const dates = Array.from(document.querySelectorAll('#datesList input[type="date"]'))
+    .map(i => i.value).filter(v => v);
+  
+  if(timeToMin(endTime) <= timeToMin(startTime)){
+    return {error: 'وقت النهاية يجب أن يكون بعد البداية'};
+  }
+  if(dates.length === 0){
+    return {error: 'يرجى إدخال تواريخ المقابلات'};
+  }
+  if(slotDuration < 1){
+    return {error: 'مدة المقابلة غير صحيحة'};
+  }
+  
+  const teamsToSchedule = state.teams.filter(t => t.members.length > 0);
+  if(teamsToSchedule.length === 0){
+    return {error: 'لا توجد فرق فيها أعضاء للجدولة'};
+  }
+  
+  // Sort teams: existing full first, then partial existing, then new
+  const sorted = [...teamsToSchedule].sort((a,b) => {
+    if(a.is_existing !== b.is_existing) return a.is_existing ? -1 : 1;
+    return b.members.length - a.members.length;
+  });
+  
+  const slotsPerDay = dayCapacity(startTime, endTime, slotDuration);
+  const totalCapacity = slotsPerDay * dates.length;
+  
+  if(sorted.length > totalCapacity){
+    return {error: `السعة غير كافية: ${dates.length} يوم × ${slotsPerDay} مقاعد = ${totalCapacity} مقعد، لكن لدينا ${sorted.length} فريق. جرّب تقليل مدة المقابلة، أو إضافة أيام، أو توسيع وقت اليوم.`};
+  }
+  
+  const teamsPerDay = Math.ceil(sorted.length / dates.length);
+  const schedule = [];
+  let teamIdx = 0;
+  
+  for(let d=0; d<dates.length; d++){
+    const dayTeams = sorted.slice(teamIdx, teamIdx + teamsPerDay);
+    teamIdx += teamsPerDay;
+    
+    const day = {date: dates[d], slots: []};
+    
+    const fullTimeline = [];
+    const startMin = timeToMin(startTime);
+    const endMin = timeToMin(endTime);
+    const breakRanges = BREAKS.map(b => ({s: timeToMin(b.start), e: timeToMin(b.end), label: b.label}));
+    
+    let cur = startMin;
+    let slotI = 0;
+    while(cur + slotDuration <= endMin){
+      const slotEnd = cur + slotDuration;
+      let inBreak = null;
+      for(const br of breakRanges){
+        if(cur < br.e && slotEnd > br.s){ inBreak = br; break; }
+      }
+      if(inBreak){
+        fullTimeline.push({type:'break', start: minToTime(inBreak.s), end: minToTime(inBreak.e), label: inBreak.label});
+        cur = inBreak.e;
+        continue;
+      }
+      const team = dayTeams[slotI];
+      if(team){
+        fullTimeline.push({type:'team', start: minToTime(cur), end: minToTime(slotEnd), team: team});
+        slotI++;
+      } else {
+        break;
+      }
+      cur = slotEnd;
+    }
+    day.timeline = fullTimeline;
+    schedule.push(day);
+  }
+  
+  return {schedule, slotsPerDay, totalCapacity, teamsCount: sorted.length, slotDuration};
+}
+
+function previewSchedule(){
+  const result = computeSchedule();
+  const preview = document.getElementById('schedulePreview');
+  
+  if(result.error){
+    preview.innerHTML = `<div style="color:var(--danger); font-size:13px; padding:8px">⚠ ${result.error}</div>`;
+    return;
+  }
+  
+  let html = '';
+  result.schedule.forEach((day,i) => {
+    const dateObj = new Date(day.date);
+    const dayName = dateObj.toLocaleDateString('ar', {weekday:'long'});
+    html += `<div class="pv-day">📅 اليوم ${i+1} — ${dayName} ${day.date}</div>`;
+    
+    day.timeline.forEach(item => {
+      if(item.type === 'break'){
+        html += `<div class="pv-slot break">
+          <span>${item.label}</span>
+          <span class="t">${item.start} - ${item.end}</span>
+        </div>`;
+      } else {
+        html += `<div class="pv-slot">
+          <span>${escapeHtml(item.team.team_name)}</span>
+          <span class="t">${item.start} - ${item.end}</span>
+        </div>`;
+      }
+    });
+  });
+  
+  preview.innerHTML = html;
+}
+
+function applySchedule(){
+  const result = computeSchedule();
+  if(result.error){
+    toast(result.error, 'error');
+    return;
+  }
+  
+  // Save schedule to state and to each team
+  state.schedule = result.schedule;
+  
+  // Clear existing schedule on all teams first
+  state.teams.forEach(t => { delete t.scheduled_date; delete t.scheduled_start; delete t.scheduled_end; });
+  
+  // Apply
+  result.schedule.forEach(day => {
+    day.timeline.forEach(item => {
+      if(item.type === 'team'){
+        item.team.scheduled_date = day.date;
+        item.team.scheduled_start = item.start;
+        item.team.scheduled_end = item.end;
+      }
+    });
+  });
+  
+  document.getElementById('scheduleModal').classList.remove('show');
+  render();
+  toast(`تم جدولة ${result.teamsCount} فريق على ${result.schedule.length} يوم ✓`);
+}
+
+function openScheduleModal(){
+  rebuildDatesList();
+  updateDurationLabel();
+  document.getElementById('scheduleModal').classList.add('show');
+  document.getElementById('schedulePreview').innerHTML = 
+    '<div style="color:var(--muted);font-size:12px;text-align:center;padding:14px">اضغط "معاينة" لعرض الجدول</div>';
+}
+
+// ==================== EVALUATION SYSTEM ====================
+const EVAL_CRITERIA = [
+  {id:'composition', name:'Team Composition', name_ar:'تكوين الفريق', weight:10,
+   desc:'تنوع وتكامل المهارات؛ تخصيص واضح للأدوار'},
+  {id:'expertise', name:'Domain Skills & Expertise', name_ar:'الخبرة التقنية والتخصصية', weight:20,
+   desc:'مواءمة الخبرة التقنية مع التحدي؛ فهم متين لـ AI و GenAI والأتمتة والأدوات الرقمية'},
+  {id:'commitment', name:'Commitment & Execution Readiness', name_ar:'الالتزام والاستعداد', weight:15,
+   desc:'التوفر والقدرة على المشاركة الفعالة طوال البرنامج'},
+  {id:'collaboration', name:'Collaboration Effectiveness', name_ar:'فعالية التعاون', weight:20,
+   desc:'القدرة على العمل بانسجام والتكيف والمساهمة كفريق'},
+  {id:'analytical', name:'Analytical & Problem-Solving Ability', name_ar:'القدرة التحليلية وحل المشكلات', weight:15,
+   desc:'التفكير المنظم والقدرة على تطوير حلول عملية'},
+  {id:'communication', name:'Communication Clarity', name_ar:'وضوح التواصل', weight:10,
+   desc:'القدرة على التعبير عن الأفكار بوضوح وإقناع'},
+  {id:'motivation', name:'Motivation & Initiative', name_ar:'الدافعية والمبادرة', weight:10,
+   desc:'إبداء الاهتمام والملكية والعقلية الاستباقية'}
+];
+
+// Get evaluation key (by team name to keep stable across reloads)
+function evalKey(team){ return team.team_name; }
+
+// Get or initialize evaluation
+function getEval(team){
+  const key = evalKey(team);
+  if(!state.evaluations[key]){
+    state.evaluations[key] = {
+      team_name: team.team_name,
+      team_num: team.team_num,
+      juror: '',
+      date: new Date().toISOString().slice(0,10),
+      scores: {},
+      strengths: '',
+      gaps: '',
+      recommendation: '',
+      total: 0
+    };
+  }
+  return state.evaluations[key];
+}
+
+function calcTotal(ev){
+  let total = 0, weightUsed = 0;
+  EVAL_CRITERIA.forEach(c => {
+    const s = parseFloat(ev.scores[c.id]);
+    if(!isNaN(s) && s>=1 && s<=10){
+      total += (s * c.weight) / 100;
+      weightUsed += c.weight;
+    }
+  });
+  return { total, weightUsed, complete: weightUsed === 100 };
+}
+
+function isEvalComplete(ev){
+  if(!ev) return false;
+  return EVAL_CRITERIA.every(c => {
+    const s = parseFloat(ev.scores[c.id]);
+    return !isNaN(s) && s >= 1 && s <= 10;
+  });
+}
+
+let currentEvalTeam = null;
+
+function openEvalModal(){
+  populateTeamSelector();
+  document.querySelectorAll('.eval-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector('.eval-tab[data-tab="form"]').classList.add('active');
+  document.getElementById('evalTabForm').style.display = 'block';
+  document.getElementById('evalTabRanking').style.display = 'none';
+  document.getElementById('evalModal').classList.add('show');
+  renderCriteria();
+  renderRanking();
+}
+
+function populateTeamSelector(){
+  const sel = document.getElementById('evalTeamSelect');
+  const teamsWithMembers = state.teams.filter(t => t.members.length > 0);
+  
+  let html = '<option value="">— اختر فريقاً للتقييم —</option>';
+  teamsWithMembers.forEach(t => {
+    const ev = state.evaluations[t.team_name];
+    const done = ev && isEvalComplete(ev);
+    const marker = done ? '✓ ' : '○ ';
+    html += `<option value="${escapeHtml(t.team_name)}">${marker}${escapeHtml(t.team_name)} (${t.members.length} أعضاء)</option>`;
+  });
+  sel.innerHTML = html;
+}
+
+function renderCriteria(){
+  const container = document.getElementById('criteriaList');
+  const ev = currentEvalTeam ? getEval(currentEvalTeam) : null;
+  
+  container.innerHTML = EVAL_CRITERIA.map((c, i) => {
+    const score = ev ? (ev.scores[c.id] || '') : '';
+    return `
+      <div class="criterion-row">
+        <div class="crit-num">${i+1}</div>
+        <div class="crit-info">
+          <div class="crit-name">${c.name} / ${c.name_ar}</div>
+          <div class="crit-desc">${c.desc}</div>
+        </div>
+        <div class="crit-weight">${c.weight}%</div>
+        <div class="crit-score">
+          <input type="number" min="1" max="10" step="0.5" 
+                 data-crit="${c.id}" 
+                 value="${score}" 
+                 ${!currentEvalTeam ? 'disabled' : ''}
+                 placeholder="—"
+                 class="${score?'scored':''}">
+          <div class="out-of">من 10</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  
+  // Bind score inputs
+  container.querySelectorAll('input[data-crit]').forEach(input => {
+    input.addEventListener('input', e => {
+      if(!currentEvalTeam) return;
+      const ev = getEval(currentEvalTeam);
+      const v = parseFloat(e.target.value);
+      if(!isNaN(v) && v >= 1 && v <= 10){
+        ev.scores[e.target.dataset.crit] = v;
+        e.target.classList.add('scored');
+      } else {
+        delete ev.scores[e.target.dataset.crit];
+        e.target.classList.remove('scored');
+      }
+      updateEvalSummary();
+    });
+  });
+  
+  updateEvalSummary();
+}
+
+function updateEvalSummary(){
+  const scoreEl = document.getElementById('evalTotalScore');
+  const textEl = document.getElementById('evalSummaryText');
+  
+  if(!currentEvalTeam){
+    scoreEl.innerHTML = `0.0<span class="total-out-of">/10</span>`;
+    textEl.textContent = 'اختر فريقاً لبدء التقييم';
+    return;
+  }
+  
+  const ev = getEval(currentEvalTeam);
+  const calc = calcTotal(ev);
+  scoreEl.innerHTML = `${calc.total.toFixed(2)}<span class="total-out-of">/10</span>`;
+  
+  const filled = EVAL_CRITERIA.filter(c => !isNaN(parseFloat(ev.scores[c.id]))).length;
+  textEl.textContent = `${filled}/${EVAL_CRITERIA.length} معايير مُقيَّمة · الوزن المغطى: ${calc.weightUsed}%`;
+  
+  // Update status badge
+  const status = document.getElementById('evalTeamStatus');
+  if(calc.complete){
+    status.textContent = '✓ مكتمل';
+    status.classList.add('scored');
+  } else {
+    status.textContent = filled > 0 ? `${filled}/${EVAL_CRITERIA.length} مُقيَّم` : 'لم يُقيَّم';
+    status.classList.remove('scored');
+  }
+}
+
+function loadEval(teamName){
+  currentEvalTeam = state.teams.find(t => t.team_name === teamName);
+  if(!currentEvalTeam){
+    document.getElementById('evalTeamStatus').textContent = '—';
+    return;
+  }
+  const ev = getEval(currentEvalTeam);
+  document.getElementById('evalJuror').value = ev.juror || '';
+  document.getElementById('evalDate').value = ev.date || new Date().toISOString().slice(0,10);
+  document.getElementById('evalStrengths').value = ev.strengths || '';
+  document.getElementById('evalGaps').value = ev.gaps || '';
+  
+  document.querySelectorAll('.rec-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.rec === ev.recommendation);
+  });
+  
+  renderCriteria();
+}
+
+function saveCurrentEval(){
+  if(!currentEvalTeam){ toast('اختر فريقاً أولاً','warn'); return; }
+  const ev = getEval(currentEvalTeam);
+  ev.juror = document.getElementById('evalJuror').value;
+  ev.date = document.getElementById('evalDate').value;
+  ev.strengths = document.getElementById('evalStrengths').value;
+  ev.gaps = document.getElementById('evalGaps').value;
+  ev.total = calcTotal(ev).total;
+  populateTeamSelector();
+  document.getElementById('evalTeamSelect').value = currentEvalTeam.team_name;
+  renderRanking();
+  toast(`تم حفظ تقييم: ${currentEvalTeam.team_name} ✓`);
+}
+
+function resetCurrentEval(){
+  if(!currentEvalTeam) return;
+  if(!confirm(`هل تريد مسح تقييم "${currentEvalTeam.team_name}"؟`)) return;
+  delete state.evaluations[currentEvalTeam.team_name];
+  loadEval(currentEvalTeam.team_name);
+  populateTeamSelector();
+  renderRanking();
+  toast('تم مسح التقييم');
+}
+
+function renderRanking(){
+  const tbody = document.getElementById('rankingBody');
+  const meta = document.getElementById('rankingMeta');
+  
+  const all = Object.values(state.evaluations)
+    .filter(ev => Object.keys(ev.scores).length > 0)
+    .map(ev => ({...ev, totalCalc: calcTotal(ev)}))
+    .sort((a,b) => b.totalCalc.total - a.totalCalc.total);
+  
+  if(all.length === 0){
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">لا توجد تقييمات بعد</td></tr>';
+    meta.textContent = '—';
+    return;
+  }
+  
+  const completed = all.filter(ev => ev.totalCalc.complete).length;
+  meta.innerHTML = `📊 ${all.length} تقييم · <b style="color:var(--primary)">${completed} مكتمل</b> · ${all.length - completed} جزئي`;
+  
+  tbody.innerHTML = all.map((ev, i) => {
+    const rank = i + 1;
+    const rankClass = rank <= 3 ? `r${rank}` : '';
+    const rec = ev.recommendation || 'pending';
+    const recLabels = {recommend:'موصى به', reservations:'مع تحفظات', reject:'غير موصى', pending:'لم يُحدَّد'};
+    const pct = (ev.totalCalc.total / 10) * 100;
+    const partialNote = !ev.totalCalc.complete ? `<span style="color:var(--accent);font-size:10px">(جزئي ${ev.totalCalc.weightUsed}%)</span>` : '';
+    
+    return `
+      <tr>
+        <td><span class="rank-badge ${rankClass}">${rank}</span></td>
+        <td><b>${escapeHtml(ev.team_name)}</b> ${partialNote}</td>
+        <td>
+          <b style="font-size:15px;color:var(--primary)">${ev.totalCalc.total.toFixed(2)}</b>
+          <span style="color:var(--muted);font-size:11px">/10</span>
+          <span class="score-bar"><span class="score-bar-fill" style="width:${pct}%"></span></span>
+        </td>
+        <td><span class="rec-tag ${rec}">${recLabels[rec]}</span></td>
+        <td style="font-size:12px">${escapeHtml(ev.juror || '—')}</td>
+        <td style="font-size:11px;direction:ltr;text-align:right">${ev.date || '—'}</td>
+        <td style="text-align:center">
+          <button class="row-pdf-btn" data-team="${escapeHtml(ev.team_name)}" 
+                  title="تحميل PDF لهذا الفريق"
+                  style="background:#8b5cf6;color:#fff;border:none;border-radius:6px;
+                         padding:5px 10px;cursor:pointer;font-family:inherit;
+                         font-size:11px;font-weight:700;">📄</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  
+  // Bind per-row PDF buttons
+  tbody.querySelectorAll('.row-pdf-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      exportSingleProjectPDF(btn.dataset.team);
+    });
+  });
+}
+
+// ==================== EXCEL IMPORT ====================
+function handleImportFile(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array'});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+      
+      // Find header row - look for "الاسم للتصدير" or similar
+      let headerRow = -1;
+      const targetCols = ['الاسم للتصدير','اسم المشارك','الاسم','Name'];
+      for(let i=0; i<Math.min(rows.length, 10); i++){
+        const r = rows[i].map(c => String(c).trim());
+        if(targetCols.some(tc => r.includes(tc))){
+          headerRow = i; break;
+        }
+      }
+      if(headerRow < 0){ throw new Error('لم أجد عمود "الاسم للتصدير" في الملف. تأكد من بنية الملف.'); }
+      
+      const headers = rows[headerRow].map(c => String(c).trim());
+      const find = (...names) => {
+        for(const n of names){
+          const idx = headers.findIndex(h => h === n || h.includes(n));
+          if(idx >= 0) return idx;
+        }
+        return -1;
+      };
+      
+      const idxNum = find('م','رقم','#');
+      const idxName = find('الاسم للتصدير','اسم المشارك','الاسم','Name');
+      const idxEmail = find('البريد الإلكتروني','البريد','Email','email');
+      const idxPhone = find('رقم الهاتف','الهاتف','Phone','phone');
+      const idxSpec = find('التخصص','الوظيفة','Specialization');
+      const idxHSE = find('مجال HSE','HSE','مجال');
+      const idxTeam = find('الفريق','اسم الفريق','Team');
+      
+      if(idxName < 0){ throw new Error('لم يُعثر على عمود الاسم'); }
+      
+      // Parse rows after header
+      const allRows = rows.slice(headerRow + 1)
+        .filter(r => r[idxName] && String(r[idxName]).trim());
+      
+      // Group by team using the same logic as the original
+      let currentTeamId = 0;
+      let currentTeamName = null;
+      const groups = [];
+      const groupMap = {};
+      
+      for(const r of allRows){
+        const teamCell = idxTeam >= 0 ? String(r[idxTeam] || '').trim() : '';
+        if(teamCell){
+          currentTeamName = teamCell;
+          currentTeamId++;
+          groupMap[currentTeamId] = {team_id: currentTeamId, team_name: teamCell, members: []};
+          groups.push(groupMap[currentTeamId]);
+        }
+        if(currentTeamId === 0){
+          // No team yet - create singleton
+          currentTeamId++;
+          currentTeamName = String(r[idxName]).trim();
+          groupMap[currentTeamId] = {team_id: currentTeamId, team_name: currentTeamName, members: []};
+          groups.push(groupMap[currentTeamId]);
+        }
+        const spec = idxSpec >= 0 ? String(r[idxSpec] || '').trim() : '';
+        groupMap[currentTeamId].members.push({
+          name: String(r[idxName]).trim(),
+          email: idxEmail >= 0 ? String(r[idxEmail] || '').trim() : '',
+          phone: idxPhone >= 0 ? String(r[idxPhone] || '').trim() : '',
+          specialization: (spec === '-' || !spec) ? 'غير محدد' : spec,
+          hse_field: idxHSE >= 0 ? String(r[idxHSE] || '').trim() : '',
+          original: false
+        });
+      }
+      
+      const formed_teams = [];
+      const unassigned = [];
+      
+      groups.forEach(g => {
+        if(g.team_name === 'بدون فريق'){
+          g.members.forEach(m => unassigned.push(m));
+        } else if(g.members.length > 1 || (g.members.length === 1 && g.team_name !== g.members[0].name)){
+          formed_teams.push({
+            team_num: g.team_id,
+            team_name: g.team_name,
+            members: g.members
+          });
+        } else {
+          // Single person whose "team_name" is their own name = unassigned
+          g.members.forEach(m => unassigned.push(m));
+        }
+      });
+      
+      // Replace state
+      state.teams = formed_teams.map(t => ({
+        team_num: t.team_num,
+        team_name: t.team_name,
+        members: t.members.map(m => ({...m, original: true})),
+        locked: t.members.length >= MAX_TEAM_SIZE,
+        is_existing: true
+      }));
+      state.unassigned = unassigned.map(m => ({...m, original: false}));
+      
+      // Add new empty teams
+      const seatsInOpen = state.teams
+        .filter(t => !t.locked)
+        .reduce((s,t) => s + (MAX_TEAM_SIZE - t.members.length), 0);
+      const remaining = Math.max(0, state.unassigned.length - seatsInOpen);
+      const newTeamsNeeded = Math.ceil(remaining / MAX_TEAM_SIZE);
+      let startNum = state.teams.length ? Math.max(...state.teams.map(t=>t.team_num)) + 1 : 1;
+      for(let i=0; i<newTeamsNeeded; i++){
+        state.teams.push({
+          team_num: startNum + i,
+          team_name: `فريق جديد ${i+1}`,
+          members: [], locked: false, is_existing: false
+        });
+      }
+      state.nextTeamNum = startNum + newTeamsNeeded;
+      state.evaluations = {};
+      state.schedule = null;
+      state.teams.forEach(t => { delete t.scheduled_date; delete t.scheduled_start; delete t.scheduled_end; });
+      
+      render();
+      toast(`✓ تم استيراد ${state.teams.filter(t=>t.is_existing).length} فريق و ${state.unassigned.length} مشارك بدون فريق`);
+    } catch(err){
+      toast('خطأ في القراءة: ' + err.message, 'error');
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ==================== PDF EXPORT ====================
+// ==================== PDF GENERATION (HTML2CANVAS approach) ====================
+// We render evaluation as styled HTML, then convert to canvas, then to PDF.
+// This gives us perfect Arabic typography because the browser does the shaping.
+
+function sanitizeFilename(name){
+  return String(name)
+    .replace(/[\/\\:*?"<>|]/g, '_')
+    .replace(/\s+/g, '_')
+    .substring(0, 80);
+}
+
+function hasArabic(s){
+  return /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(s||''));
+}
+
+function escapeHtmlLocal(s){
+  return String(s||'').replace(/[&<>"']/g, c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+// Build a styled HTML element representing the evaluation report card for one team
+function buildProjectReportHTML(ev, rank){
+  const team = state.teams.find(t => t.team_name === ev.team_name);
+  const recColors = {
+    recommend:{bg:'#10b981', label:'موصى به بقوة - Strongly Recommend'},
+    reservations:{bg:'#fbbf24', label:'موصى به مع تحفظات - With Reservations', color:'#1a1a1a'},
+    reject:{bg:'#ef4444', label:'غير موصى به - Do Not Recommend'}
+  };
+  const rec = recColors[ev.recommendation];
+  
+  let membersHtml = '';
+  if(team && team.members.length){
+    membersHtml = `
+      <div style="margin-top:12px;">
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px; color:#1a2235;">أعضاء الفريق / Team Members:</div>
+        <ul style="margin:0; padding-right:18px; padding-left:0; list-style:disc; font-size:12px; color:#333;">
+          ${team.members.map(m => `<li style="padding:2px 0;">${escapeHtmlLocal(m.name)} - <span style="color:#10b981;">${escapeHtmlLocal(m.specialization||'-')}</span>${m.phone?` <span style="direction:ltr; color:#666; font-family:monospace;">${escapeHtmlLocal(m.phone)}</span>`:''}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }
+  
+  const critRows = EVAL_CRITERIA.map((c,i) => {
+    const s = ev.scores[c.id];
+    const weighted = !isNaN(s) ? ((s * c.weight)/100).toFixed(2) : '—';
+    return `
+      <tr>
+        <td style="padding:8px; text-align:center; border:1px solid #ddd; background:#f9fafb; color:#374151; font-weight:600;">${i+1}</td>
+        <td style="padding:8px; text-align:right; border:1px solid #ddd; color:#111827;"><b style="color:#111827;">${c.name_ar}</b> <span style="color:#6b7280; font-size:11px;">/ ${c.name}</span></td>
+        <td style="padding:8px; text-align:center; border:1px solid #ddd; color:#d97706; font-weight:700; background:#fffbeb;">${c.weight}%</td>
+        <td style="padding:8px; text-align:center; border:1px solid #ddd; font-weight:900; color:#1f2937; font-size:14px;">${!isNaN(s) ? s : '—'}</td>
+        <td style="padding:8px; text-align:center; border:1px solid #ddd; font-weight:900; color:#059669; font-size:14px; background:#ecfdf5;">${weighted}</td>
+      </tr>
+    `;
+  }).join('');
+  
+  return `
+    <div style="font-family:'Tajawal','Arial',sans-serif; direction:rtl; padding:30px; background:#fff; width:780px; box-sizing:border-box;">
+      <!-- Header -->
+      <div style="background:linear-gradient(135deg,#8b5cf6,#6d28d9); color:#fff; padding:24px; border-radius:14px; text-align:center; margin-bottom:20px;">
+        <div style="font-size:13px; opacity:.9; margin-bottom:4px;">HSE × AI Bootcamp - Jury Evaluation Report</div>
+        <div style="font-size:26px; font-weight:900; margin-bottom:8px;">${rank?`#${rank} - `:''}${escapeHtmlLocal(ev.team_name)}</div>
+        <div style="font-size:18px; font-weight:700;">النتيجة الإجمالية: ${ev.totalCalc.total.toFixed(2)}/10</div>
+      </div>
+      
+      <!-- Meta Info -->
+      <div style="display:flex; justify-content:space-between; gap:20px; background:#f3f4f6; padding:14px; border-radius:10px; margin-bottom:14px; font-size:13px; color:#1f2937; border:1px solid #e5e7eb;">
+        <div><b style="color:#111827;">المُقيِّم / Juror:</b> ${escapeHtmlLocal(ev.juror||'—')}</div>
+        <div><b style="color:#111827;">التاريخ / Date:</b> <span style="direction:ltr; font-family:monospace;">${escapeHtmlLocal(ev.date||'—')}</span></div>
+        <div><b style="color:#111827;">الحالة / Status:</b> ${ev.totalCalc.complete ? '✓ مكتمل (100%)' : `جزئي (${ev.totalCalc.weightUsed}%)`}</div>
+      </div>
+      
+      ${membersHtml}
+      
+      <!-- Criteria Table -->
+      <table style="width:100%; border-collapse:collapse; margin-top:16px; font-size:12px;">
+        <thead>
+          <tr style="background:#3b82f6; color:#fff;">
+            <th style="padding:10px; border:1px solid #2563eb; width:40px; font-size:13px;">#</th>
+            <th style="padding:10px; border:1px solid #2563eb; text-align:right; font-size:13px;">المعيار <span style="opacity:.85; font-size:11px;">/ Criterion</span></th>
+            <th style="padding:10px; border:1px solid #2563eb; width:80px; font-size:13px;">الوزن <span style="opacity:.85; font-size:10px; display:block;">Weight</span></th>
+            <th style="padding:10px; border:1px solid #2563eb; width:90px; font-size:13px;">الدرجة <span style="opacity:.85; font-size:10px; display:block;">Score (1-10)</span></th>
+            <th style="padding:10px; border:1px solid #2563eb; width:90px; font-size:13px;">المرجح <span style="opacity:.85; font-size:10px; display:block;">Weighted</span></th>
+          </tr>
+        </thead>
+        <tbody>${critRows}</tbody>
+        <tfoot>
+          <tr style="background:#10b981; color:#fff; font-weight:900;">
+            <td colspan="4" style="padding:12px; border:1px solid #059669; text-align:center; font-size:14px;">المجموع الكلي <span style="opacity:.9; font-size:12px;">/ TOTAL</span></td>
+            <td style="padding:12px; border:1px solid #059669; text-align:center; font-size:16px; font-weight:900;">${ev.totalCalc.total.toFixed(2)}<span style="font-size:11px; opacity:.85;"> / 10</span></td>
+          </tr>
+        </tfoot>
+      </table>
+      
+      ${ev.strengths ? `
+        <div style="margin-top:18px; background:#d1fae5; border-right:4px solid #10b981; padding:12px 16px; border-radius:6px;">
+          <div style="font-weight:900; color:#065f46; margin-bottom:6px; font-size:13px;">💪 نقاط القوة / Strengths</div>
+          <div style="font-size:12px; color:#1f2937; line-height:1.7; white-space:pre-wrap;">${escapeHtmlLocal(ev.strengths)}</div>
+        </div>
+      ` : ''}
+      
+      ${ev.gaps ? `
+        <div style="margin-top:12px; background:#fef3c7; border-right:4px solid #fbbf24; padding:12px 16px; border-radius:6px;">
+          <div style="font-weight:900; color:#92400e; margin-bottom:6px; font-size:13px;">📈 مجالات التطوير / Areas for Development</div>
+          <div style="font-size:12px; color:#1f2937; line-height:1.7; white-space:pre-wrap;">${escapeHtmlLocal(ev.gaps)}</div>
+        </div>
+      ` : ''}
+      
+      ${rec ? `
+        <div style="margin-top:18px; background:${rec.bg}; color:${rec.color||'#fff'}; padding:14px; border-radius:10px; text-align:center; font-weight:900; font-size:14px;">
+          🎯 التوصية / Recommendation: ${rec.label}
+        </div>
+      ` : ''}
+      
+      <!-- Footer -->
+      <div style="margin-top:24px; padding-top:14px; border-top:1px solid #e5e7eb; text-align:center; color:#9ca3af; font-size:11px;">
+        HSE × AI Bootcamp - Jury Evaluation System
+      </div>
+    </div>
+  `;
+}
+
+// Build HTML for the cover page (ranking summary)
+function buildCoverHTML(allEvals){
+  const completed = allEvals.filter(ev => ev.totalCalc.complete).length;
+  const avgScore = allEvals.reduce((s,ev)=>s+ev.totalCalc.total, 0) / allEvals.length;
+  
+  const recLabels = {
+    recommend:'موصى به بقوة', reservations:'مع تحفظات', reject:'غير موصى', '':'—'
+  };
+  
+  const rows = allEvals.map((ev, i) => {
+    const rank = i + 1;
+    let rankBg = '#e5e7eb';
+    if(rank === 1) rankBg = 'linear-gradient(135deg,#ffd700,#f59e0b)';
+    else if(rank === 2) rankBg = 'linear-gradient(135deg,#c0c0c0,#94a3b8)';
+    else if(rank === 3) rankBg = 'linear-gradient(135deg,#cd7f32,#92400e)';
+    
+    return `
+      <tr>
+        <td style="padding:10px; text-align:center; border:1px solid #e5e7eb;">
+          <span style="display:inline-block; background:${rankBg}; color:${rank<=3?(rank===2?'#000':'#000'):'#1f2937'}; padding:4px 10px; border-radius:6px; font-weight:900;">#${rank}</span>
+        </td>
+        <td style="padding:10px; border:1px solid #e5e7eb; font-weight:700;">${escapeHtmlLocal(ev.team_name)}</td>
+        <td style="padding:10px; text-align:center; border:1px solid #e5e7eb; color:#10b981; font-weight:900; font-size:14px;">${ev.totalCalc.total.toFixed(2)}/10</td>
+        <td style="padding:10px; text-align:center; border:1px solid #e5e7eb; font-size:11px;">${ev.totalCalc.complete ? '✓ مكتمل' : `جزئي ${ev.totalCalc.weightUsed}%`}</td>
+        <td style="padding:10px; text-align:center; border:1px solid #e5e7eb; font-size:11px;">${recLabels[ev.recommendation||'']}</td>
+        <td style="padding:10px; border:1px solid #e5e7eb; font-size:11px;">${escapeHtmlLocal(ev.juror||'—')}</td>
+      </tr>
+    `;
+  }).join('');
+  
+  return `
+    <div style="font-family:'Tajawal','Arial',sans-serif; direction:rtl; padding:30px; background:#fff; width:780px; box-sizing:border-box;">
+      <div style="background:linear-gradient(135deg,#8b5cf6,#6d28d9); color:#fff; padding:30px; border-radius:14px; text-align:center; margin-bottom:24px;">
+        <div style="font-size:32px; font-weight:900; margin-bottom:8px;">تقرير تقييم لجنة التحكيم</div>
+        <div style="font-size:18px; opacity:.95;">Jury Evaluation Report</div>
+        <div style="font-size:13px; margin-top:8px; opacity:.85;">HSE × AI Bootcamp - Project Rankings</div>
+        <div style="font-size:12px; margin-top:6px; opacity:.75; direction:ltr; font-family:monospace;">Generated: ${new Date().toISOString().slice(0,10)}</div>
+      </div>
+      
+      <div style="display:flex; gap:14px; margin-bottom:20px;">
+        <div style="flex:1; background:#f3f4f6; padding:16px; border-radius:10px; text-align:center;">
+          <div style="font-size:28px; font-weight:900; color:#8b5cf6;">${allEvals.length}</div>
+          <div style="font-size:12px; color:#6b7280; margin-top:4px;">إجمالي المشاريع</div>
+        </div>
+        <div style="flex:1; background:#d1fae5; padding:16px; border-radius:10px; text-align:center;">
+          <div style="font-size:28px; font-weight:900; color:#10b981;">${completed}</div>
+          <div style="font-size:12px; color:#065f46; margin-top:4px;">تقييمات مكتملة</div>
+        </div>
+        <div style="flex:1; background:#fef3c7; padding:16px; border-radius:10px; text-align:center;">
+          <div style="font-size:28px; font-weight:900; color:#d97706;">${avgScore.toFixed(2)}</div>
+          <div style="font-size:12px; color:#92400e; margin-top:4px;">متوسط النتائج</div>
+        </div>
+      </div>
+      
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr style="background:#8b5cf6; color:#fff;">
+            <th style="padding:12px; border:1px solid #6d28d9;">الترتيب</th>
+            <th style="padding:12px; border:1px solid #6d28d9; text-align:right;">المشروع / الفريق</th>
+            <th style="padding:12px; border:1px solid #6d28d9;">النتيجة</th>
+            <th style="padding:12px; border:1px solid #6d28d9;">الحالة</th>
+            <th style="padding:12px; border:1px solid #6d28d9;">التوصية</th>
+            <th style="padding:12px; border:1px solid #6d28d9;">المُقيِّم</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      
+      <div style="margin-top:24px; padding-top:14px; border-top:1px solid #e5e7eb; text-align:center; color:#9ca3af; font-size:11px;">
+        HSE × AI Bootcamp - Jury Evaluation System
+      </div>
+    </div>
+  `;
+}
+
+// Render an HTML string to canvas, then add to PDF
+async function renderHtmlToPdfPage(doc, html, isFirstPage){
+  // Create offscreen container
+  const container = document.createElement('div');
+  container.style.cssText = 'position:fixed; top:-99999px; left:0; pointer-events:none; opacity:1;';
+  container.innerHTML = html;
+  document.body.appendChild(container);
+  
+  // Wait one tick for fonts to apply
+  await new Promise(r => requestAnimationFrame(r));
+  await new Promise(r => setTimeout(r, 50));
+  
+  try {
+    const target = container.firstElementChild;
+    const canvas = await html2canvas(target, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false
+    });
+    
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const margin = 5;
+    const maxW = pageW - margin*2;
+    const maxH = pageH - margin*2;
+    
+    // Scale to fit
+    const ratio = canvas.width / canvas.height;
+    let imgW = maxW, imgH = maxW / ratio;
+    if(imgH > maxH){ imgH = maxH; imgW = maxH * ratio; }
+    
+    if(!isFirstPage) doc.addPage();
+    const x = (pageW - imgW) / 2;
+    const y = margin;
+    doc.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+  } finally {
+    document.body.removeChild(container);
+  }
+}
+
+async function buildEvaluationPDF(evaluations, withCover){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+  
+  if(withCover && evaluations.length > 1){
+    await renderHtmlToPdfPage(doc, buildCoverHTML(evaluations), true);
+    for(let i = 0; i < evaluations.length; i++){
+      await renderHtmlToPdfPage(doc, buildProjectReportHTML(evaluations[i], i+1), false);
+    }
+  } else {
+    for(let i = 0; i < evaluations.length; i++){
+      const rank = evaluations[i]._rank;
+      await renderHtmlToPdfPage(doc, buildProjectReportHTML(evaluations[i], rank), i===0);
+    }
+  }
+  
+  return doc;
+}
+
+// ====== Export single project PDF ======
+async function exportSingleProjectPDF(teamName){
+  const ev = state.evaluations[teamName];
+  if(!ev || Object.keys(ev.scores).length === 0){
+    toast('لا يوجد تقييم لهذا الفريق','warn'); return;
+  }
+  
+  const all = Object.values(state.evaluations)
+    .filter(e => Object.keys(e.scores).length > 0)
+    .map(e => ({...e, totalCalc: calcTotal(e)}))
+    .sort((a,b) => b.totalCalc.total - a.totalCalc.total);
+  const rank = all.findIndex(e => e.team_name === teamName) + 1;
+  const target = all.find(e => e.team_name === teamName);
+  target._rank = rank;
+  
+  toast('جاري إنشاء PDF...');
+  try {
+    const doc = await buildEvaluationPDF([target], false);
+    const fname = `Evaluation_${sanitizeFilename(teamName)}_${new Date().toISOString().slice(0,10)}.pdf`;
+    doc.save(fname);
+    toast('✓ تم التصدير: ' + teamName);
+  } catch(e){
+    toast('خطأ في إنشاء PDF: ' + e.message, 'error');
+    console.error(e);
+  }
+}
+
+// ====== Export full report ======
+async function exportEvaluationPDF(){
+  const all = Object.values(state.evaluations)
+    .filter(ev => Object.keys(ev.scores).length > 0)
+    .map(ev => ({...ev, totalCalc: calcTotal(ev)}))
+    .sort((a,b) => b.totalCalc.total - a.totalCalc.total);
+  
+  if(all.length === 0){ toast('لا توجد تقييمات للتصدير','warn'); return; }
+  
+  toast('جاري إنشاء التقرير الشامل...');
+  try {
+    const doc = await buildEvaluationPDF(all, true);
+    const today = new Date().toISOString().slice(0,10);
+    doc.save(`Jury_Evaluation_FullReport_${today}.pdf`);
+    toast('✓ تم تصدير التقرير الشامل');
+  } catch(e){
+    toast('خطأ: ' + e.message, 'error');
+    console.error(e);
+  }
+}
+
+// ====== Build single-project doc as Blob (used for ZIP) ======
+async function buildSingleProjectBlob(ev, rank){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+  await renderHtmlToPdfPage(doc, buildProjectReportHTML(ev, rank), true);
+  return doc.output('blob');
+}
+
+// ====== Export ZIP with one PDF per project ======
+// ====== Export each PDF separately (no ZIP - avoids Windows MOTW issues) ======
+async function exportEvaluationsSequential(){
+  const all = Object.values(state.evaluations)
+    .filter(ev => Object.keys(ev.scores).length > 0)
+    .map(ev => ({...ev, totalCalc: calcTotal(ev)}))
+    .sort((a,b) => b.totalCalc.total - a.totalCalc.total);
+  
+  if(all.length === 0){ toast('لا توجد تقييمات للتصدير','warn'); return; }
+  
+  // Confirm with user since this triggers many download prompts
+  if(!confirm(`سيتم تنزيل ${all.length} ملف PDF منفصل. قد يطلب المتصفح إذنك في أول ملف. هل تريد المتابعة؟`)){
+    return;
+  }
+  
+  toast(`جاري إنشاء ${all.length} ملف PDF...`);
+  
+  for(let i = 0; i < all.length; i++){
+    const ev = all[i];
+    const rank = i + 1;
+    
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+      await renderHtmlToPdfPage(doc, buildProjectReportHTML(ev, rank), true);
+      
+      const fname = `${String(rank).padStart(2,'0')}_${sanitizeFilename(ev.team_name)}.pdf`;
+      doc.save(fname);
+      
+      toast(`تم تنزيل ${i+1}/${all.length}: ${ev.team_name}`);
+      // Small delay between downloads to avoid browser throttling
+      await new Promise(r => setTimeout(r, 600));
+    } catch(e){
+      console.error('Failed for', ev.team_name, e);
+      toast(`فشل: ${ev.team_name}`, 'error');
+    }
+  }
+  
+  toast(`✓ تم تنزيل ${all.length} ملف PDF`);
+}
+
+async function exportEvaluationsAsZip(){
+  if(typeof JSZip === 'undefined'){
+    toast('مكتبة ZIP غير محملة','error'); return;
+  }
+  
+  const all = Object.values(state.evaluations)
+    .filter(ev => Object.keys(ev.scores).length > 0)
+    .map(ev => ({...ev, totalCalc: calcTotal(ev)}))
+    .sort((a,b) => b.totalCalc.total - a.totalCalc.total);
+  
+  if(all.length === 0){ toast('لا توجد تقييمات للتصدير','warn'); return; }
+  
+  toast(`جاري إنشاء ${all.length} ملف PDF...`);
+  
+  const zip = new JSZip();
+  const today = new Date().toISOString().slice(0,10);
+  const summaryRows = ['Rank,Team,Score,Status,Recommendation,Juror,Date'];
+  
+  for(let i = 0; i < all.length; i++){
+    const ev = all[i];
+    const rank = i + 1;
+    
+    const pdfBlob = await buildSingleProjectBlob(ev, rank);
+    const fname = `${String(rank).padStart(2,'0')}_${sanitizeFilename(ev.team_name)}.pdf`;
+    zip.file(fname, pdfBlob);
+    
+    const recLabels = {recommend:'Strongly Recommend', reservations:'With Reservations', reject:'Do Not Recommend'};
+    summaryRows.push([
+      rank,
+      `"${ev.team_name.replace(/"/g,'""')}"`,
+      ev.totalCalc.total.toFixed(2),
+      ev.totalCalc.complete ? 'Complete' : `Partial ${ev.totalCalc.weightUsed}%`,
+      recLabels[ev.recommendation] || '-',
+      `"${(ev.juror||'').replace(/"/g,'""')}"`,
+      ev.date || '-'
+    ].join(','));
+    
+    if(i % 3 === 0 && i > 0){
+      toast(`معالجة ${i+1}/${all.length}...`);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  
+  zip.file('00_Summary_Ranking.csv', '\ufeff' + summaryRows.join('\n'));
+  
+  toast('جاري ضغط الملفات...');
+  const blob = await zip.generateAsync({type:'blob'});
+  
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Jury_Evaluations_${today}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  
+  toast(`✓ تم تصدير ${all.length} ملف PDF داخل ZIP`);
+}
+
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g, c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function toast(msg, type=''){
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 2500);
+}
+
+function showModal(title, body, onOk){
+  const m = document.getElementById('modal');
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').textContent = body;
+  m.classList.add('show');
+  
+  const ok = document.getElementById('modalOk');
+  const cancel = document.getElementById('modalCancel');
+  const close = ()=>{ m.classList.remove('show'); ok.onclick=null; cancel.onclick=null; };
+  ok.onclick = ()=>{ onOk(); close(); };
+  cancel.onclick = close;
+  m.onclick = (e)=>{ if(e.target===m) close(); };
+}
+
+document.getElementById('searchBox').addEventListener('input', e=>{
+  state.search = e.target.value;
+  renderUnassigned();
+});
+
+document.querySelectorAll('.sort-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.sort-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    state.sortBy = b.dataset.sort;
+    renderUnassigned();
+  });
+});
+
+document.getElementById('autoFillBtn').addEventListener('click', ()=>{
+  showModal('توزيع تلقائي ذكي',
+    'سيتم توزيع المشاركين بدون فريق تلقائياً، مع إعطاء أولوية لإكمال الفرق القائمة أولاً (InfernoX، صناع الصفر، bricks...). الفرق المكتملة (4/4) لن تتأثر.',
+    autoFill
+  );
+});
+
+document.getElementById('exportBtn').addEventListener('click', exportExcel);
+
+document.getElementById('scheduleBtn').addEventListener('click', openScheduleModal);
+document.getElementById('schDayCount').addEventListener('change', rebuildDatesList);
+
+// Duration handling
+function updateDurationLabel(){
+  const dur = getSlotDuration();
+  const label = document.getElementById('durLabel');
+  if(label){
+    if(dur === 1) label.textContent = 'دقيقة واحدة';
+    else if(dur === 2) label.textContent = 'دقيقتان';
+    else if(dur >= 3 && dur <= 10) label.textContent = `${dur} دقائق`;
+    else label.textContent = `${dur} دقيقة`;
+  }
+}
+document.getElementById('schDuration').addEventListener('change', e=>{
+  const wrap = document.getElementById('customDurationWrap');
+  wrap.style.display = (e.target.value === 'custom') ? 'block' : 'none';
+  updateDurationLabel();
+});
+document.getElementById('schCustomDuration').addEventListener('input', updateDurationLabel);
+
+document.getElementById('schPreview').addEventListener('click', previewSchedule);
+document.getElementById('schApply').addEventListener('click', applySchedule);
+document.getElementById('schCancel').addEventListener('click', ()=>{
+  document.getElementById('scheduleModal').classList.remove('show');
+});
+document.getElementById('scheduleModal').addEventListener('click', e=>{
+  if(e.target.id === 'scheduleModal') document.getElementById('scheduleModal').classList.remove('show');
+});
+
+// ===== Evaluation events =====
+document.getElementById('evaluateBtn').addEventListener('click', openEvalModal);
+document.getElementById('evalClose').addEventListener('click', ()=>{
+  document.getElementById('evalModal').classList.remove('show');
+});
+document.getElementById('evalModal').addEventListener('click', e=>{
+  if(e.target.id === 'evalModal') document.getElementById('evalModal').classList.remove('show');
+});
+
+document.querySelectorAll('.eval-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.eval-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const target = tab.dataset.tab;
+    document.getElementById('evalTabForm').style.display = target === 'form' ? 'block' : 'none';
+    document.getElementById('evalTabRanking').style.display = target === 'ranking' ? 'block' : 'none';
+    if(target === 'ranking') renderRanking();
+  });
+});
+
+document.getElementById('evalTeamSelect').addEventListener('change', e => {
+  loadEval(e.target.value);
+});
+
+document.querySelectorAll('.rec-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if(!currentEvalTeam){ toast('اختر فريقاً أولاً','warn'); return; }
+    document.querySelectorAll('.rec-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    getEval(currentEvalTeam).recommendation = btn.dataset.rec;
+  });
+});
+
+document.getElementById('evalSave').addEventListener('click', saveCurrentEval);
+document.getElementById('evalReset').addEventListener('click', resetCurrentEval);
+document.getElementById('exportFullPDFBtn').addEventListener('click', exportEvaluationPDF);
+document.getElementById('exportSeqPDFBtn').addEventListener('click', exportEvaluationsSequential);
+document.getElementById('exportZipPDFBtn').addEventListener('click', exportEvaluationsAsZip);
+
+// ===== Excel Import =====
+document.getElementById('importBtn').addEventListener('click', () => {
+  showModal('استيراد ملف Excel',
+    'سيتم استبدال جميع الفرق والمشاركين الحاليين ببيانات من الملف. سيتم مسح التقييمات والجدولة الحالية. هل تريد المتابعة؟',
+    () => {
+      document.getElementById('fileInput').click();
+    }
+  );
+});
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(file) handleImportFile(file);
+  e.target.value = ''; // Allow re-importing same file
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  showModal('استرجاع الحالة الأولية',
+    'سيتم إرجاع جميع المشاركين إلى وضعهم الأصلي وحذف الفرق الجديدة. هل أنت متأكد؟',
+    init
+  );
+});
+
+document.addEventListener('dragend', ()=>{
+  document.querySelectorAll('.drag-over').forEach(e=>e.classList.remove('drag-over'));
+  document.querySelectorAll('.dragging').forEach(e=>e.classList.remove('dragging'));
+});
+
+init();
+</script>
+
+</body>
+</html>
